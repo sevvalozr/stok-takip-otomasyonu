@@ -8,13 +8,13 @@ import {
   Line,
   ReferenceDot,
   ReferenceLine,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { formatShortDay } from "@/lib/dates";
 import type { DemandPoint } from "@/lib/forecasts";
+import { ChartBody } from "./chart-body";
 import {
   AlertMark,
   AXIS,
@@ -73,72 +73,70 @@ export const DemandChart = memo(function DemandChart(props: DemandChartProps): R
 
   return (
     <ChartFrame title={`Günlük satış (${unit})`} series={series}>
-      <div className="h-64 md:h-72" data-testid="demand-chart">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} margin={MARGIN} syncId="forecast" syncMethod="value">
-            <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="day" tickFormatter={formatShortDay} minTickGap={40} {...AXIS} />
-            <YAxis width={44} tickFormatter={formatAmount} {...AXIS} />
-            <Tooltip
-              isAnimationActive={false}
-              content={({ active, payload }) => {
-                const point = payload[0]?.payload as DemandPoint | undefined;
-                return active && point ? describe(point, unit, factor) : null;
-              }}
-            />
-            <Area
-              dataKey="interval"
-              stroke="none"
-              fill={DEMAND}
-              fillOpacity={0.18}
-              activeDot={false}
-              isAnimationActive={false}
-            />
+      <ChartBody className="h-64 md:h-72" testId="demand-chart">
+        <ComposedChart data={points} margin={MARGIN} syncId="forecast" syncMethod="value">
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="day" tickFormatter={formatShortDay} minTickGap={40} {...AXIS} />
+          <YAxis width={44} tickFormatter={formatAmount} {...AXIS} />
+          <Tooltip
+            isAnimationActive={false}
+            content={({ active, payload }) => {
+              const point = payload[0]?.payload as DemandPoint | undefined;
+              return active && point ? describe(point, unit, factor) : null;
+            }}
+          />
+          <Area
+            dataKey="interval"
+            stroke="none"
+            fill={DEMAND}
+            fillOpacity={0.18}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+          <Line
+            dataKey="actual"
+            stroke={DEMAND}
+            strokeWidth={2}
+            isAnimationActive={false}
+            dot={false}
+          />
+          <Line
+            dataKey="expected"
+            stroke={DEMAND}
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            dot={false}
+            isAnimationActive={false}
+          />
+          {factor !== 1 && (
             <Line
-              dataKey="actual"
-              stroke={DEMAND}
-              strokeWidth={2}
-              isAnimationActive={false}
-              dot={false}
-            />
-            <Line
-              dataKey="expected"
-              stroke={DEMAND}
+              dataKey={({ expected }: DemandPoint) =>
+                expected === undefined ? undefined : expected * factor
+              }
+              stroke={SCENARIO}
               strokeWidth={2}
               strokeDasharray="6 4"
               dot={false}
               isAnimationActive={false}
             />
-            {factor !== 1 && (
-              <Line
-                dataKey={({ expected }: DemandPoint) =>
-                  expected === undefined ? undefined : expected * factor
-                }
-                stroke={SCENARIO}
-                strokeWidth={2}
-                strokeDasharray="6 4"
-                dot={false}
-                isAnimationActive={false}
-              />
-            )}
-            {marked.map((point) => (
-              <ReferenceDot
-                key={point.day}
-                x={point.day}
-                y={point.actual}
-                shape={({ cx = 0, cy = 0 }) => <AlertMark x={cx} y={cy - 9} />}
-              />
-            ))}
-            {today && (
-              <ReferenceLine
-                x={today}
-                stroke="var(--muted-foreground)"
-                label={{ value: "Bugün", position: "top", fontSize: 12, fill: "var(--foreground)" }}
-              />
-            )}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+          )}
+          {marked.map((point) => (
+            <ReferenceDot
+              key={point.day}
+              x={point.day}
+              y={point.actual}
+              shape={({ cx = 0, cy = 0 }) => <AlertMark x={cx} y={cy - 9} />}
+            />
+          ))}
+          {today && (
+            <ReferenceLine
+              x={today}
+              stroke="var(--muted-foreground)"
+              label={{ value: "Bugün", position: "top", fontSize: 12, fill: "var(--foreground)" }}
+            />
+          )}
+        </ComposedChart>
+      </ChartBody>
     </ChartFrame>
   );
 });

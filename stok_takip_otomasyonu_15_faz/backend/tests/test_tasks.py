@@ -241,3 +241,50 @@ async def test_duplicate_message_is_ignored_while_running(
     monkeypatch.setattr("app.services.task_service.generate_forecasts", running)
     await run_forecast_task(tenant, task, 1)
     assert calls == [tenant]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "attempt", "expected"),
+    [
+        ("v1", 1, [("forecast_completed", {})]),
+        (None, 1, [("forecast_failed", {"error": task_service._NO_SALES})]),
+        (OSError("bağlantı"), 1, []),  # yeniden denenecek: henüz haber verilmez
+        (OSError("bağlantı"), 4, [("forecast_failed", {"error": task_service._FAILED})]),
+    ],
+)
+async def test_finished_task_notifies_once(
+    client: AsyncClient,
+    published: Published,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str | Exception | None,
+    attempt: int,
+    expected: list[tuple[str, dict[str, str]]],
+) -> None:
+    admin = await register(client)
+    await _start(client, admin)
+    [(tenant, task, _)] = published
+    _engine_returns(monkeypatch, outcome)
+    await run_forecast_task(tenant, task, attempt)
+    await run_forecast_task(tenant, task, attempt)  # yinelenen mesaj
+    items = (await client.get("/notifications", headers=admin.headers)).json()["items"]
+    assert [(item["type"], item["data"]) for item in items] == expected
+
+
+async def test_late_result_of_expired_task_is_not_announced(
+    client: AsyncClient, published: Published, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await register(client)
+    await _start(client, admin)
+    [(tenant, task, _)] = published
+
+    async def slow(tenant_id: UUID, on_progress: Callable[[str, int], None]) -> str:
+        # Hesap sürerken yaşam sinyali kesilmiş ve görev kapatılmış
+        await _age(admin, task)
+        assert (await _status(client, admin, task))["status"] == "failed"
+        return "v1"
+
+    monkeypatch.setattr("app.services.task_service.generate_forecasts", slow)
+    await run_forecast_task(tenant, task, 1)
+    assert (await _status(client, admin, task))["status"] == "failed"
+    response = await client.get("/notifications", headers=admin.headers)
+    assert response.json()["items"] == []

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.pagination import fetch_page
 from app.database import tenant_session
@@ -20,6 +20,16 @@ async def list_notifications(
     async with tenant_session(tenant_id) as session:
         return await fetch_page(
             session, statement, query, [Notification.created_at, Notification.id]
+        )
+
+
+async def mark_all_read(tenant_id: UUID, user_id: UUID, until: datetime) -> None:
+    """`until` sonrasında gelen, kullanıcının henüz görmediği bildirimler okunmamış kalır."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            update(Notification)
+            .where(Notification.read_at.is_(None), Notification.created_at <= until)
+            .values(read_at=datetime.now(UTC), read_by=user_id)
         )
 
 

@@ -14,6 +14,7 @@ test("yeni firma: kayıt, ürün ekleme, stok girişi, düzenleme, silme ve çı
   await page.getByLabel("Parola", { exact: true }).fill("dogru-parola-123");
   await page.getByRole("button", { name: "Firmayı kaydet" }).click();
 
+  await page.getByRole("link", { name: "Şimdilik geç" }).click();
   await page.getByRole("button", { name: "İlk ürünü ekle" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Kaydet" }).click();

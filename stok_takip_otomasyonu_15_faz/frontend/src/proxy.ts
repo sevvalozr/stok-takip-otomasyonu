@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { API_URL } from "@/lib/config";
+import { API_URL, NONCE_HEADER } from "@/lib/config";
 
 /** Yalnızca bu yanıta özel anahtarı taşıyan betikler çalışır; sayfaya sızan kod çalışmaz. */
 export function proxy(request: NextRequest): NextResponse {
@@ -22,6 +22,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", policy);
+  headers.set(NONCE_HEADER, nonce);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("X-Content-Type-Options", "nosniff");

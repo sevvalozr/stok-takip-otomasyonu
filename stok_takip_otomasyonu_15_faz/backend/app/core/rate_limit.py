@@ -10,6 +10,8 @@ from app.core.redis import get_redis
 WINDOW_MS = 60_000
 AUTH_LIMIT = 5
 API_LIMIT = 120
+EXPORT_LIMIT = 20  # dosya üretmek işlemciyi kullanır
+IMPORT_LIMIT = 20  # önizlemeler de sayılır; firma başına aynı anda tek aktarım çalışır
 
 TOO_MANY_REQUESTS = "Çok fazla istek gönderildi. Lütfen daha sonra tekrar deneyin."
 UNAVAILABLE = "Hizmet geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin."

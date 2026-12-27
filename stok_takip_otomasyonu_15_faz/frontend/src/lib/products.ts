@@ -53,6 +53,18 @@ export function productsQuery({ search, category, lowStock }: ProductFilters) {
   });
 }
 
+/** Komut paletinin araması; stok miktarı her seferinde yeniden okunur. */
+export function quickSearchQuery(search: string) {
+  return queryOptions({
+    queryKey: ["quick-search", search],
+    enabled: search.length >= MIN_SEARCH_LENGTH,
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/products", { signal, params: { query: { q: search, limit: 8 } } })),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 export const categoriesQuery = queryOptions({
   queryKey: ["categories"],
   queryFn: ({ signal }) => unwrap(api.GET("/dashboard/categories", { signal })),

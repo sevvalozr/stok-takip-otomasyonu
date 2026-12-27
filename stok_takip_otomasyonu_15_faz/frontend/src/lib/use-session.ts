@@ -12,8 +12,10 @@ export function useSessionStatus(): SessionStatus {
 }
 
 export function useMe(): UseQueryResult<Me> {
+  const signedIn = useSessionStatus() === "signed-in";
   return useQuery({
     queryKey: ["me"],
+    enabled: signedIn,
     queryFn: ({ signal }) => unwrap(api.GET("/auth/me", { signal })),
     staleTime: Number.POSITIVE_INFINITY,
   });

@@ -14,7 +14,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import tenant_session
-from app.models import BackgroundTask, TaskKind, TaskStatus
+from app.models import BackgroundTask, Notification, NotificationType, TaskKind, TaskStatus
 from app.models.background_task import ACTIVE_TASK
 from app.services import audit_service
 from app.services.audit_service import Actor, AuditAction
@@ -101,7 +101,12 @@ async def _claim(tenant_id: UUID, task_id: UUID, attempt: int) -> bool:
 
 
 async def _settle(
-    tenant_id: UUID, task_id: UUID, status: TaskStatus, error: str | None = None
+    tenant_id: UUID,
+    task_id: UUID,
+    status: TaskStatus,
+    error: str | None = None,
+    *,
+    notify: bool = False,
 ) -> None:
     values: dict[str, object] = {"status": status, "error": error}
     if status is not TaskStatus.QUEUED:
@@ -109,9 +114,24 @@ async def _settle(
     if status is TaskStatus.COMPLETED:
         values["progress"] = 100
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            update(BackgroundTask).where(BackgroundTask.id == task_id, ACTIVE_TASK).values(values)
+        settled = await session.scalar(
+            update(BackgroundTask)
+            .where(BackgroundTask.id == task_id, ACTIVE_TASK)
+            .values(values)
+            .returning(BackgroundTask.id)
         )
+        if notify and settled is not None:
+            completed = status is TaskStatus.COMPLETED
+            session.add(
+                Notification(
+                    tenant_id=tenant_id,
+                    type=NotificationType.FORECAST_COMPLETED
+                    if completed
+                    else NotificationType.FORECAST_FAILED,
+                    is_urgent=False,
+                    data={} if completed else {"error": error},
+                )
+            )
 
 
 class _Progress:
@@ -179,16 +199,20 @@ async def run_forecast_task(tenant_id: UUID, task_id: UUID, attempt: int) -> int
         async with _reported(tenant_id, task_id) as progress:
             version = await generate_forecasts(tenant_id, on_progress=progress)
         if version is None:
-            await _settle(tenant_id, task_id, TaskStatus.FAILED, _NO_SALES)
+            await _settle(tenant_id, task_id, TaskStatus.FAILED, _NO_SALES, notify=True)
         else:
-            await _settle(tenant_id, task_id, TaskStatus.COMPLETED)
+            await _settle(tenant_id, task_id, TaskStatus.COMPLETED, notify=True)
         return None
     except Exception as error:
         retry = _is_transient(error) and attempt <= len(RETRY_DELAYS)
         _logger.exception("Görev %s, deneme %s başarısız", task_id, attempt)
     try:
         await _settle(
-            tenant_id, task_id, TaskStatus.QUEUED if retry else TaskStatus.FAILED, _FAILED
+            tenant_id,
+            task_id,
+            TaskStatus.QUEUED if retry else TaskStatus.FAILED,
+            _FAILED,
+            notify=not retry,
         )
     except Exception:
         # Veritabanı kapalı: sonraki deneme devralır, o da olmazsa yaşam sinyali kesilir.

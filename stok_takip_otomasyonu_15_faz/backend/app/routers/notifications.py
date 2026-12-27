@@ -1,11 +1,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, status
 
 from app.auth.dependencies import CurrentUser, StockEditor
 from app.core.pagination import Page
-from app.schemas.notifications import NotificationQuery, NotificationResponse
+from app.schemas.notifications import MarkAllReadRequest, NotificationQuery, NotificationResponse
 from app.services import notification_service
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -20,6 +20,11 @@ async def list_notifications(
     )
     items = [NotificationResponse.model_validate(item) for item in notifications]
     return Page(items=items, next_cursor=next_cursor)
+
+
+@router.post("/read-all", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_all_read(user: StockEditor, body: MarkAllReadRequest) -> None:
+    await notification_service.mark_all_read(user.tenant_id, user.user_id, body.until)
 
 
 @router.post("/{notification_id}/read")

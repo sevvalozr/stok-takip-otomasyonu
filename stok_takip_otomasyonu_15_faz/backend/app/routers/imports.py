@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from starlette.datastructures import UploadFile
 
 from app.auth.dependencies import StockEditor
-from app.core.rate_limit import AUTH_LIMIT, enforce_limit
+from app.core.rate_limit import IMPORT_LIMIT, enforce_limit
 from app.imports.files import MAX_FILE_BYTES, FileType, ImportFileError
 from app.imports.templates import build_template
 from app.models import ImportKind
@@ -54,7 +54,7 @@ async def import_file(
     request: Request, user: StockEditor, kind: ImportKind, query: Annotated[ImportQuery, Query()]
 ) -> ImportReportResponse:
     # Gövde parametre olarak tanımlanmaz: FastAPI onu yetki denetiminden önce okurdu.
-    await enforce_limit("import", str(user.user_id), AUTH_LIMIT)
+    await enforce_limit("import", str(user.user_id), IMPORT_LIMIT)
     async with request.form(max_files=1, max_fields=0) as form:
         upload = form.get("file")
         if not isinstance(upload, UploadFile):

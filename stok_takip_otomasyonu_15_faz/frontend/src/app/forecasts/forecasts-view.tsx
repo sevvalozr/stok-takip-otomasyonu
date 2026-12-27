@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,10 @@ import { useDebounced } from "@/lib/use-debounced";
 import { canEditStock, useMe } from "@/lib/use-session";
 import { ForecastSkeleton } from "./forecast-skeleton";
 import { RunForecast } from "./run-forecast";
+
+const OrderDialog = dynamic(() =>
+  import("@/components/ux/order-dialog").then((module) => module.OrderDialog),
+);
 
 const ROW =
   "flex min-h-14 items-center justify-between gap-4 border-b px-4 py-2 hover:bg-muted focus-visible:bg-muted md:px-6";
@@ -117,13 +122,21 @@ function SearchResults({ search }: { search: string }): ReactElement {
 export function ForecastsView(): ReactElement {
   const { data: me } = useMe();
   const [text, setText] = useState("");
+  const [ordering, setOrdering] = useState(false);
   const search = useDebounced(text.trim(), 250);
   return (
     <>
       <div className="grid gap-3 border-b px-4 py-3 md:px-6 md:py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-semibold text-xl tracking-tight">Tahminler</h1>
-          {canEditStock(me) && <RunForecast />}
+          {canEditStock(me) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="lg" onClick={() => setOrdering(true)}>
+                Sipariş formu
+              </Button>
+              <RunForecast />
+            </div>
+          )}
         </div>
         <div className="relative md:w-80">
           <Search
@@ -141,9 +154,10 @@ export function ForecastsView(): ReactElement {
           />
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {search.length >= MIN_SEARCH_LENGTH ? <SearchResults search={search} /> : <UrgentList />}
       </div>
+      {ordering && <OrderDialog onClose={() => setOrdering(false)} />}
     </>
   );
 }

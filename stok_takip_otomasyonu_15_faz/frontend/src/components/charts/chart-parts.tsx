@@ -47,7 +47,12 @@ export function AlertMark({ x, y }: { x: number; y: number }): ReactElement {
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <path d="M0 -2.5 V1.5 M0 3.4 V3.6" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M0 -2.5 V1.5 M0 3.4 V3.6"
+        stroke="var(--background)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
     </g>
   );
 }

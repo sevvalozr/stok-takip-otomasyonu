@@ -4,6 +4,7 @@ import { type ReactElement, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { publicApi, unwrap } from "@/lib/api/client";
 import { signIn } from "@/lib/api/session";
+import { START_PATH } from "@/lib/return-path";
 import { toSlug } from "@/lib/slug";
 import { AuthForm, text } from "./auth-form";
 import { useEnterApp } from "./use-enter-app";
@@ -19,7 +20,7 @@ async function register(data: FormData): Promise<void> {
 }
 
 export function RegisterForm(): ReactElement {
-  useEnterApp();
+  useEnterApp(START_PATH);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState<string | null>(null);
   return (

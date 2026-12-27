@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, type SubmitEvent, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { api, unwrap } from "@/lib/api/client";
 import { ApiError, errorMessage } from "@/lib/api/errors";
+import { CURRENCY_CODES, settingsQuery } from "@/lib/orders";
 import {
   changedFields,
   type DraftErrors,
@@ -98,6 +99,9 @@ export function ProductDialog(props: ProductDialogProps): ReactElement {
     },
   });
 
+  const { data: settings } = useQuery(settingsQuery);
+  const costLabel = `Birim maliyet${settings ? ` (${CURRENCY_CODES[settings.currency]})` : ""}`;
+
   function submit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     const result = parseDraft(draft);
@@ -122,6 +126,7 @@ export function ProductDialog(props: ProductDialogProps): ReactElement {
               <div key={name} className={wide ? "sm:col-span-2" : undefined}>
                 <Field
                   {...field}
+                  label={name === "unit_cost" ? costLabel : field.label}
                   name={name}
                   autoComplete="off"
                   value={draft[name]}

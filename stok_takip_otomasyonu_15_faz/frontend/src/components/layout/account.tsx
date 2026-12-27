@@ -2,10 +2,11 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import type { ReactElement } from "react";
+import { type ReactElement, useId } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeSwitch } from "@/components/ux/theme-switch";
 import { errorMessage } from "@/lib/api/errors";
 import { signOut } from "@/lib/api/session";
 import { type Me, useMe } from "@/lib/use-session";
@@ -34,6 +35,7 @@ export function Account(): ReactElement {
       ) : (
         <Skeleton className="mx-3 h-9" />
       )}
+      <ThemeSwitch name={useId()} />
       <Button
         variant="ghost"
         size="lg"

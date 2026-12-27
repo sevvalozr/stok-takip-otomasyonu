@@ -41,13 +41,13 @@ class TenantMixin:
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"))
 
 
-def text_enum(enum: type[StrEnum], name: str) -> Enum:
+def text_enum(enum: type[StrEnum], name: str, *, length: int = 32) -> Enum:
     """Enum değerlerini CHECK kısıtlı metin olarak saklar."""
     return Enum(
         enum,
         name=name,
         native_enum=False,
         create_constraint=True,
-        length=32,
+        length=length,
         values_callable=lambda members: [member.value for member in members],
     )

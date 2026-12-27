@@ -120,3 +120,24 @@ async def test_low_stock_filter(client: AsyncClient) -> None:
     assert [product["id"] for product in listed.json()["items"]] == [low]
     combined = await client.get("/products?low_stock=true&q=vida", headers=admin.headers)
     assert combined.status_code == 422
+
+
+async def test_mark_all_read_keeps_unseen_and_other_tenants(client: AsyncClient) -> None:
+    admin, other = await register(client), await register(client)
+    analyst = await add_user(client, admin, "Analist")
+    await low_stock_product(client, other, 12)
+    product_id = await low_stock_product(client, admin, 12)
+    await move(client, admin, product_id, "ÇIKIŞ", 3)
+    other_product = (await client.get("/products", headers=other.headers)).json()["items"][0]["id"]
+    await move(client, other, other_product, "ÇIKIŞ", 3)
+    (seen,) = await notifications(client, admin)
+    await move(client, admin, product_id, "ÇIKIŞ", 6)  # liste açıkken gelen yeni uyarı
+
+    body = {"until": seen["created_at"]}
+    url = "/notifications/read-all"
+    assert (await client.post(url, headers=analyst.headers, json=body)).status_code == 403
+    assert (await client.post(url, headers=admin.headers, json={})).status_code == 422
+    assert (await client.post(url, headers=admin.headers, json=body)).status_code == 204
+    (unread,) = await notifications(client, admin, "?unread=true")
+    assert unread["is_urgent"] is True
+    assert len(await notifications(client, other, "?unread=true")) == 1

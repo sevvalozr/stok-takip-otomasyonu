@@ -10,6 +10,7 @@ import { COLUMNS, ProductRow } from "./product-row";
 const ROW_HEIGHT = 56;
 const CARD_HEIGHT = 112;
 // Listenin sonuna bu kadar satır kala sonraki sayfa istenir
+// (kısa ilk sayfada yarısı: sayfa açılırken ikinci istek beklenmez)
 const PREFETCH_ROWS = 150;
 const HEADERS = ["Ürün", "SKU", "Kategori", "Stok", "Kritik eşik", "İşlemler"];
 
@@ -41,7 +42,7 @@ export function ProductList(props: ProductListProps): ReactElement {
 
   const rows = virtualizer.getVirtualItems();
   const lastVisible = rows.at(-1)?.index ?? 0;
-  const nearEnd = lastVisible >= products.length - PREFETCH_ROWS;
+  const nearEnd = lastVisible >= products.length - Math.min(PREFETCH_ROWS, products.length / 2);
   useEffect(() => {
     if (nearEnd && hasMore && !isLoadingMore && !loadMoreError) onLoadMore();
   }, [nearEnd, hasMore, isLoadingMore, loadMoreError, onLoadMore]);

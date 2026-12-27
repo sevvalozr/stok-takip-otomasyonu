@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models import Currency
 from app.schemas.base import StrictRequest
 
 
@@ -27,6 +28,9 @@ class ReorderSettingsBody(StrictRequest):
         le=5,
         decimal_places=4,
         description="Yıllık elde tutma maliyetinin birim maliyete oranı; 0.2 = %20",
+    )
+    currency: Currency = Field(
+        default=Currency.TRY, description="Tüm maliyetlerin birimi; değiştirmek tutarları çevirmez"
     )
 
 

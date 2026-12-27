@@ -33,10 +33,15 @@ function toBody(kind: Kind, value: string, note: string): MovementBody {
 interface MovementDialogProps {
   product: Product;
   onClose: () => void;
+  announce?: boolean;
 }
 
-export function MovementDialog({ product, onClose }: MovementDialogProps): ReactElement {
-  const movement = useMovement(product);
+export function MovementDialog({
+  product,
+  onClose,
+  announce = false,
+}: MovementDialogProps): ReactElement {
+  const movement = useMovement(product, announce);
   const [kind, setKind] = useState<Kind>("GİRİŞ");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");

@@ -12,6 +12,8 @@ from app.models.base import Base, CreatedAtMixin, IdMixin, TenantMixin, text_enu
 
 class NotificationType(StrEnum):
     LOW_STOCK = "low_stock"
+    FORECAST_COMPLETED = "forecast_completed"
+    FORECAST_FAILED = "forecast_failed"
 
 
 class Notification(IdMixin, TenantMixin, CreatedAtMixin, Base):

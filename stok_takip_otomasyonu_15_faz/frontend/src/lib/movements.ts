@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api, type Schemas, unwrap } from "./api/client";
 import { ApiError, errorMessage } from "./api/errors";
 import { fetchProduct, type Product, patchProduct } from "./products";
-import { fromThousandths, toThousandths } from "./quantity";
+import { formatQuantity, fromThousandths, toThousandths } from "./quantity";
 
 export type MovementBody = Schemas["MovementRequest"] | Schemas["CountRequest"];
 type Result = Schemas["MovementResult"];
@@ -22,7 +22,11 @@ export function expectedStock(current: string, body: MovementBody): string {
 }
 
 /** Yeni stok ekranda hemen görünür; sunucu reddederse geri alınır. */
-export function useMovement(product: Product): UseMutationResult<Result, Error, MovementBody> {
+export function useMovement(
+  product: Product,
+  /** Ürün ekrandaki listede görünmeyebilir: sonuç ayrıca bildirilir */
+  announce: boolean,
+): UseMutationResult<Result, Error, MovementBody> {
   const client = useQueryClient();
   const { id } = product;
   const mutationKey = ["movement", id];
@@ -40,6 +44,10 @@ export function useMovement(product: Product): UseMutationResult<Result, Error, 
     onMutate: (body) => {
       patchProduct(client, id, { current_stock: expectedStock(product.current_stock, body) });
       return { previous: product.current_stock };
+    },
+    onSuccess: ({ current_stock }) => {
+      if (!announce) return;
+      toast.success(`${product.name}: yeni stok ${formatQuantity(current_stock)} ${product.unit}`);
     },
     onError: (error) => {
       const uncertain = error instanceof ApiError && error.status === 0;

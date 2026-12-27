@@ -152,12 +152,12 @@ async def test_permissions_are_checked_before_reading_the_file(client: AsyncClie
     assert (await upload(client, editor, "products", "sku;ad\nA;B\n")).status_code == 200
 
 
-async def test_sixth_import_in_a_minute_is_limited(client: AsyncClient) -> None:
+async def test_imports_per_minute_are_limited(client: AsyncClient) -> None:
     admin = await register(client)
     statuses = [
-        (await upload(client, admin, "products", "sku;ad\nA;B\n")).status_code for _ in range(6)
+        (await upload(client, admin, "products", "sku;ad\nA;B\n")).status_code for _ in range(21)
     ]
-    assert statuses == [200] * 5 + [429]
+    assert statuses == [200] * 20 + [429]
 
 
 async def test_parallel_imports_never_duplicate(client: AsyncClient) -> None:

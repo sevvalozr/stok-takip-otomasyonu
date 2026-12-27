@@ -5,6 +5,7 @@ import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { getStatus, subscribe } from "@/lib/api/session";
 import { createQueryClient } from "@/lib/query";
+import { useTheme } from "@/lib/theme";
 
 export function Providers({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   const [client] = useState(createQueryClient);
@@ -21,7 +22,13 @@ export function Providers({ children }: Readonly<{ children: ReactNode }>): Reac
   return (
     <QueryClientProvider client={client}>
       {children}
-      <Toaster position="top-center" richColors closeButton containerAriaLabel="Bildirimler" />
+      <Toaster
+        theme={useTheme()}
+        position="top-center"
+        richColors
+        closeButton
+        containerAriaLabel="Bildirimler"
+      />
     </QueryClientProvider>
   );
 }

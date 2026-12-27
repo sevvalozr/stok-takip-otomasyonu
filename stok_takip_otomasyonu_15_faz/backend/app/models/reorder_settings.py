@@ -1,9 +1,16 @@
 from decimal import Decimal
+from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, Numeric, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, IdMixin, TenantMixin, UpdatedAtMixin
+from app.models.base import Base, IdMixin, TenantMixin, UpdatedAtMixin, text_enum
+
+
+class Currency(StrEnum):
+    TRY = "TRY"
+    USD = "USD"
+    EUR = "EUR"
 
 
 class ReorderSettings(IdMixin, TenantMixin, UpdatedAtMixin, Base):
@@ -21,3 +28,7 @@ class ReorderSettings(IdMixin, TenantMixin, UpdatedAtMixin, Base):
     order_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     # Bir birimi bir yıl elde tutmanın maliyeti / birim maliyet
     holding_rate: Mapped[Decimal] = mapped_column(Numeric(5, 4), server_default="0.2")
+    # Tüm maliyetlerin birimi; değişince tutarlar çevrilmez
+    currency: Mapped[Currency] = mapped_column(
+        text_enum(Currency, "currency", length=3), server_default="TRY"
+    )

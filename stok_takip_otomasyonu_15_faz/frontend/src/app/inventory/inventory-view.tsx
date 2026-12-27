@@ -1,8 +1,11 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { type ReactElement, type ReactNode, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { MovementDialog } from "@/components/products/movement-dialog";
+import { ProductDialog } from "@/components/products/product-dialog";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/errors";
 import {
@@ -12,11 +15,10 @@ import {
   productsQuery,
   reloadProducts,
 } from "@/lib/products";
+import { START_PATH } from "@/lib/return-path";
 import { useDebounced } from "@/lib/use-debounced";
 import { canDeleteProducts, canEditStock, useMe } from "@/lib/use-session";
 import { ListSkeleton } from "./list-skeleton";
-import { MovementDialog } from "./movement-dialog";
-import { ProductDialog } from "./product-dialog";
 import { ProductList } from "./product-list";
 import { Toolbar } from "./toolbar";
 
@@ -107,7 +109,14 @@ export function InventoryView(): ReactElement {
     content = (
       <Message>
         <p role="status">Henüz ürün yok.</p>
-        {editable && <Button onClick={() => setDialog({ kind: "add" })}>İlk ürünü ekle</Button>}
+        {editable && (
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => setDialog({ kind: "add" })}>İlk ürünü ekle</Button>
+            <Button asChild variant="outline">
+              <Link href={START_PATH}>Başlangıç rehberi</Link>
+            </Button>
+          </div>
+        )}
       </Message>
     );
   }

@@ -22,6 +22,7 @@ from app.routers import (
     imports,
     notifications,
     products,
+    purchase_orders,
     recommendations,
     sales,
     stocks,
@@ -57,7 +58,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
-        expose_headers=["Retry-After"],
+        expose_headers=["Retry-After", "Content-Disposition"],
     )
     application.add_middleware(CompressionMiddleware)
     application.add_middleware(SecurityHeadersMiddleware, hsts=is_production)
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
         forecasts,
         tasks,
         recommendations,
+        purchase_orders,
         sales,
     )
     for module in protected:

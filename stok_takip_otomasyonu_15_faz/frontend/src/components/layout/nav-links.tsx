@@ -1,26 +1,30 @@
 "use client";
 
-import { type LucideIcon, Package, TrendingUp } from "lucide-react";
+import { type LucideIcon, Package, TrendingUp, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
+import { canEditStock, useMe } from "@/lib/use-session";
 
 interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  editorOnly?: boolean;
 }
 
 const ITEMS: readonly NavItem[] = [
   { href: "/inventory", label: "Stok", icon: Package },
   { href: "/forecasts", label: "Tahminler", icon: TrendingUp },
+  { href: "/yukle", label: "Veri yükle", icon: Upload, editorOnly: true },
 ];
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }): ReactElement {
   const pathname = usePathname();
+  const editable = canEditStock(useMe().data);
   return (
     <nav aria-label="Ana menü" className="grid gap-1">
-      {ITEMS.map(({ href, label, icon: Icon }) => (
+      {ITEMS.filter((item) => editable || !item.editorOnly).map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
           href={href}

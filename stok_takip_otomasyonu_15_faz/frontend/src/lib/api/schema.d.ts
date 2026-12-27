@@ -230,6 +230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark All Read */
+        post: operations["mark_all_read_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{notification_id}/read": {
         parameters: {
             query?: never;
@@ -515,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-orders/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Order
+         * @description Satın alma formu dosyası. Form kaydedilmez, öneri listesi değişmez.
+         */
+        post: operations["export_order_purchase_orders_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sales": {
         parameters: {
             query?: never;
@@ -615,6 +652,11 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * Currency
+         * @enum {string}
+         */
+        Currency: "TRY" | "USD" | "EUR";
         /** DailyForecast */
         DailyForecast: {
             /**
@@ -802,6 +844,15 @@ export interface components {
              */
             password: string;
         };
+        /** MarkAllReadRequest */
+        MarkAllReadRequest: {
+            /**
+             * Until
+             * Format: date-time
+             * @description Görülen en yeni bildirimin `created_at` değeri
+             */
+            until: string;
+        };
         /** MeResponse */
         MeResponse: {
             /**
@@ -899,7 +950,22 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "low_stock";
+        NotificationType: "low_stock" | "forecast_completed" | "forecast_failed";
+        /**
+         * OrderFormat
+         * @enum {string}
+         */
+        OrderFormat: "pdf" | "xlsx";
+        /** OrderLineRequest */
+        OrderLineRequest: {
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Quantity */
+            quantity: number | string;
+        };
         /** Page[AuditLogResponse] */
         Page_AuditLogResponse_: {
             /** Items */
@@ -1126,6 +1192,25 @@ export interface components {
             unit_cost?: number | string | null;
         };
         /**
+         * PurchaseOrderRequest
+         * @description Ürün adı ve maliyeti istekten alınmaz, veritabanından okunur.
+         */
+        PurchaseOrderRequest: {
+            format: components["schemas"]["OrderFormat"];
+            /** Lines */
+            lines: components["schemas"]["OrderLineRequest"][];
+            /**
+             * Supplier
+             * @default
+             */
+            supplier: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /**
          * QuantityMethod
          * @enum {string}
          */
@@ -1262,6 +1347,11 @@ export interface components {
              * @default 0.2
              */
             holding_rate: number | string;
+            /**
+             * @description Tüm maliyetlerin birimi; değiştirmek tutarları çevirmez
+             * @default TRY
+             */
+            currency: components["schemas"]["Currency"];
         };
         /** ReorderSettingsBody */
         "ReorderSettingsBody-Output": {
@@ -1281,6 +1371,11 @@ export interface components {
              * @default 0.2
              */
             holding_rate: string;
+            /**
+             * @description Tüm maliyetlerin birimi; değiştirmek tutarları çevirmez
+             * @default TRY
+             */
+            currency: components["schemas"]["Currency"];
         };
         /** SaleRequest */
         SaleRequest: {
@@ -2078,6 +2173,37 @@ export interface operations {
             };
         };
     };
+    mark_all_read_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkAllReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_read_notifications__notification_id__read_post: {
         parameters: {
             query?: never;
@@ -2587,6 +2713,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReorderSettingsBody-Output"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_order_purchase_orders_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -7,6 +7,7 @@ satış geçmişi ve tahmini olan. Geliştirme verisine dokunmaz.
 import asyncio
 import os
 from pathlib import Path
+from uuid import UUID
 
 import uvicorn
 from alembic import command
@@ -35,7 +36,31 @@ def _use_test_services() -> str:
     return owner.set(database=DATABASE).render_as_string(hide_password=False)
 
 
-async def _seed() -> None:
+def _run_forecasts_in_process(except_tenant: UUID) -> None:
+    """Testte ayrı işçi yoktur; görevler sunucunun içinde çalışır.
+
+    Tahmin firmasının görevi çalışmaz: ilerlemesini test kendisi belirler.
+    """
+    from anyio import from_thread
+
+    from app.services import task_service
+
+    running: set[asyncio.Task[int | None]] = set()
+
+    def start(tenant_id: UUID, task_id: UUID, attempt: int) -> None:
+        if tenant_id == except_tenant:
+            return
+        task = asyncio.create_task(task_service.run_forecast_task(tenant_id, task_id, attempt))
+        running.add(task)
+        task.add_done_callback(running.discard)
+
+    def publish(tenant_id: UUID, task_id: UUID, attempt: int, delay: int = 0) -> None:
+        from_thread.run_sync(start, tenant_id, task_id, attempt)
+
+    setattr(task_service, "publish_forecast", publish)  # noqa: B010
+
+
+async def _seed() -> UUID:
     from app.auth.accounts import register_tenant
     from app.auth.tokens import decode_access_token
     from app.core.config import get_settings
@@ -76,6 +101,7 @@ async def _seed() -> None:
     # Sunucu kendi olay döngüsünde yeni bağlantı açar
     await get_redis().aclose()
     get_redis.cache_clear()
+    return claims.tid
 
 
 def main() -> None:
@@ -84,7 +110,7 @@ def main() -> None:
     command.upgrade(config, "head")
     command.downgrade(config, "base")
     command.upgrade(config, "head")
-    asyncio.run(_seed())
+    _run_forecasts_in_process(except_tenant=asyncio.run(_seed()))
     uvicorn.run("app.main:app", host="127.0.0.1", port=8000, log_level="warning")
 
 
