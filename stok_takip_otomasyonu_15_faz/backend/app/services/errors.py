@@ -4,3 +4,7 @@ class NotFoundError(Exception):
 
 class ConflictError(Exception):
     """İşlem mevcut durumla çelişiyor; mesaj kullanıcıya gösterilir."""
+
+
+class UnavailableError(Exception):
+    """Gerekli bir hizmet geçici olarak kapalı; mesaj kullanıcıya gösterilir."""

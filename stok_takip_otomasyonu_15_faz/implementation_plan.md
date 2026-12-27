@@ -1,6 +1,6 @@
 # Faz 11 Uygulama Planı: Arka Plan Görevleri ve Akıllı Sipariş Önerisi
 
-**Durum:** Onay bekliyor. Kod yazılmadı.
+**Durum:** Onaylandı ve uygulandı. Sonuçlar: `faz11_ozet.md`.
 **Kapsam dışı:** Ekranlar (Faz 12-13), PDF/Excel sipariş formu (Faz 14), tedarikçi kayıtları ve açık sipariş takibi.
 
 ## 1. Dosyalar

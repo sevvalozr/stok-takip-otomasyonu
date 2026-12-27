@@ -15,6 +15,9 @@ from app.core.redis import create_redis
 from app.main import app
 from tests.auth_helpers import Outbox
 
+# Paralel test işçileri, LightGBM'in çok iş parçacığıyla işlemci için yarışmasın
+os.environ.setdefault("OMP_NUM_THREADS", "2")
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 # `pytest -n 4`: paralel çalışan her işçinin kendi veritabanı ve Redis alanı vardır.
 WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")

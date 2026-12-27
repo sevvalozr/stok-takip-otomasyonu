@@ -35,6 +35,6 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["statsforecast.*", "lightgbm.*"]
+module = ["statsforecast.*", "lightgbm.*", "celery.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

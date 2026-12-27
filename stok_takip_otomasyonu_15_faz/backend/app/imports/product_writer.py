@@ -17,12 +17,15 @@ STAGING_COLUMNS = (
     "unit",
     "min_stock_threshold",
     "safety_stock",
+    "lead_time_days",
+    "unit_cost",
     "initial_stock",
 )
 CREATE_STAGING = """
 CREATE TEMP TABLE import_products (
   line integer, sku text, barcode text, name text, category text, unit text,
-  min_stock_threshold numeric(14,3), safety_stock numeric(14,3), initial_stock numeric(14,3),
+  min_stock_threshold numeric(14,3), safety_stock numeric(14,3),
+  lead_time_days numeric(3,0), unit_cost numeric(14,2), initial_stock numeric(14,3),
   product_id uuid, is_new boolean NOT NULL DEFAULT false,
   error_column text, error text
 ) ON COMMIT DROP
@@ -31,7 +34,7 @@ CREATE TEMP TABLE import_products (
 _LOCK_EXISTING = """
 SELECT count(*) FROM (
   SELECT p.id FROM products p JOIN import_products s ON s.sku = p.sku
-  WHERE p.deleted_at IS NULL ORDER BY p.id FOR UPDATE OF p
+  WHERE p.deleted_at IS NULL ORDER BY p.id FOR NO KEY UPDATE OF p
 ) locked
 """
 _MATCH_EXISTING = """
@@ -55,9 +58,11 @@ WHERE product_id IS NULL AND error IS NULL
 """
 _INSERT_PRODUCTS = """
 INSERT INTO products (id, tenant_id, sku, barcode, name, category, unit,
-                      min_stock_threshold, safety_stock, current_stock)
+                      min_stock_threshold, safety_stock, lead_time_days, unit_cost,
+                      current_stock)
 SELECT product_id, :tenant_id, sku, barcode, name, category, COALESCE(unit, 'adet'),
-       COALESCE(min_stock_threshold, 0), COALESCE(safety_stock, 0), COALESCE(initial_stock, 0)
+       COALESCE(min_stock_threshold, 0), COALESCE(safety_stock, 0),
+       lead_time_days, unit_cost, COALESCE(initial_stock, 0)
 FROM import_products WHERE is_new
 """
 _AUDIT_NEW = """
@@ -66,7 +71,8 @@ SELECT :tenant_id, :user_id, CAST(:ip AS inet), :action, 'product', p.id,
        jsonb_build_object(
          'sku', p.sku, 'barcode', p.barcode, 'name', p.name, 'category', p.category,
          'unit', p.unit, 'min_stock_threshold', p.min_stock_threshold::text,
-         'safety_stock', p.safety_stock::text)
+         'safety_stock', p.safety_stock::text, 'lead_time_days', p.lead_time_days,
+         'unit_cost', p.unit_cost::text)
 FROM import_products s JOIN products p ON p.id = s.product_id WHERE s.is_new
 """
 _INSERT_MOVEMENTS = """
@@ -97,7 +103,9 @@ CROSS JOIN LATERAL (VALUES
   ('category', p.category, s.category),
   ('unit', p.unit, s.unit),
   ('min_stock_threshold', p.min_stock_threshold::text, s.min_stock_threshold::text),
-  ('safety_stock', p.safety_stock::text, s.safety_stock::text)
+  ('safety_stock', p.safety_stock::text, s.safety_stock::text),
+  ('lead_time_days', p.lead_time_days::text, s.lead_time_days::text),
+  ('unit_cost', p.unit_cost::text, s.unit_cost::text)
 ) AS f(field, old, new)
 WHERE NOT s.is_new AND s.error IS NULL AND f.new IS NOT NULL AND f.new IS DISTINCT FROM f.old
 GROUP BY p.id
@@ -110,6 +118,8 @@ UPDATE products p SET
   unit = COALESCE(s.unit, p.unit),
   min_stock_threshold = COALESCE(s.min_stock_threshold, p.min_stock_threshold),
   safety_stock = COALESCE(s.safety_stock, p.safety_stock),
+  lead_time_days = COALESCE(s.lead_time_days, p.lead_time_days),
+  unit_cost = COALESCE(s.unit_cost, p.unit_cost),
   updated_at = now()
 FROM import_products s
 WHERE p.id = s.product_id AND NOT s.is_new AND s.error IS NULL AND (
@@ -118,7 +128,9 @@ WHERE p.id = s.product_id AND NOT s.is_new AND s.error IS NULL AND (
   OR s.category IS DISTINCT FROM p.category AND s.category IS NOT NULL
   OR s.unit <> p.unit
   OR s.min_stock_threshold <> p.min_stock_threshold
-  OR s.safety_stock <> p.safety_stock)
+  OR s.safety_stock <> p.safety_stock
+  OR s.lead_time_days IS DISTINCT FROM p.lead_time_days AND s.lead_time_days IS NOT NULL
+  OR s.unit_cost IS DISTINCT FROM p.unit_cost AND s.unit_cost IS NOT NULL)
 RETURNING 1
 """
 _COUNTS = """

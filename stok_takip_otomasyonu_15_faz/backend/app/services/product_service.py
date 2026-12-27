@@ -33,7 +33,8 @@ async def lock_product(session: AsyncSession, product_id: UUID) -> Product:
     product = await session.scalar(
         select(Product)
         .where(Product.id == product_id, Product.deleted_at.is_(None))
-        .with_for_update()
+        # FOR NO KEY UPDATE: tahmin kaydının yabancı anahtar kilidiyle çakışmaz
+        .with_for_update(key_share=True)
     )
     if product is None:
         raise NotFoundError("Ürün bulunamadı.")

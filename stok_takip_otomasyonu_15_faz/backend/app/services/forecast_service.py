@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -18,6 +18,8 @@ from app.services.errors import ConflictError, NotFoundError
 
 KEPT_VERSIONS = 3
 _CHUNK = 5000
+# Okuma ve hesap bittiğindeki yüzdeler; 1.000 üründe hesap sürenin yaklaşık %87'siydi
+_LOADED, _CALCULATED = 5, 90
 _LOCK = text("SELECT pg_try_advisory_xact_lock(hashtextextended('forecast:' || :tenant_id, 0))")
 
 
@@ -100,15 +102,26 @@ async def _save(
     await session.execute(delete(ForecastModel).where(ForecastModel.id.not_in(newest)))
 
 
-async def generate_forecasts(tenant_id: UUID, workers: int | None = None) -> str | None:
+async def generate_forecasts(
+    tenant_id: UUID,
+    workers: int | None = None,
+    on_progress: Callable[[str, int], None] = lambda _step, _percent: None,
+) -> str | None:
     """Tüm ürünleri tahmin edip öncekinin yerine yazar; satış yoksa None döner.
 
     Dakikalar sürebilir: hesap sırasında veritabanı işlemi açık tutulmaz.
     """
+
+    def calculated(fraction: float) -> None:
+        on_progress("forecasting", _LOADED + round((_CALCULATED - _LOADED) * fraction))
+
+    on_progress("loading", 0)
     data = await load_sales_data(tenant_id)
-    result = await to_thread.run_sync(run_forecast, data, today(), workers)
+    calculated(0)
+    result = await to_thread.run_sync(run_forecast, data, today(), workers, calculated)
     if result is None:
         return None
+    on_progress("saving", _CALCULATED)
     version = f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{uuid4().hex[:8]}"
     async with tenant_session(tenant_id) as session:
         if not await session.scalar(_LOCK, {"tenant_id": str(tenant_id)}):

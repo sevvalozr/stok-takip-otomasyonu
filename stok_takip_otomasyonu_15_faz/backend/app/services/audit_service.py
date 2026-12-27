@@ -26,6 +26,8 @@ class AuditAction(StrEnum):
     PRODUCT_DELETE = "product.delete"
     STOCK_MOVEMENT = "stock.movement"
     SALE_CREATE = "sale.create"
+    FORECAST_RUN = "forecast.run"
+    REORDER_SETTINGS_UPDATE = "reorder_settings.update"
     DATA_IMPORT = "import.complete"
 
 

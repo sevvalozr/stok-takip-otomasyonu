@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.database import tenant_session
 from app.models import (
     AuditLog,
+    BackgroundTask,
     DataImport,
     Forecast,
     ForecastModel,
@@ -19,8 +20,10 @@ from app.models import (
     PasswordResetToken,
     Product,
     RefreshToken,
+    ReorderSettings,
     SalesHistory,
     StockMovement,
+    TaskKind,
     Tenant,
     User,
     UserRole,
@@ -89,6 +92,8 @@ async def create_tenant_data(engine: AsyncEngine) -> TenantData:
                     updated_count=0,
                     error_count=0,
                 ),
+                BackgroundTask(tenant_id=tenant_id, user_id=user.id, kind=TaskKind.FORECAST),
+                ReorderSettings(tenant_id=tenant_id),
                 Notification(**owned, type=NotificationType.LOW_STOCK, is_urgent=False, data={}),
                 RefreshToken(
                     tenant_id=tenant_id,

@@ -36,8 +36,14 @@ def _text(max_length: int) -> Parser:
     return parse
 
 
-def _number(places: int, *, allow_zero: bool = True) -> Parser:
-    return lambda value: (parse_number(value, places, allow_zero=allow_zero), None)
+def _number(places: int, *, allow_zero: bool = True, maximum: int | None = None) -> Parser:
+    def parse(value: object) -> tuple[object, str | None]:
+        number = parse_number(value, places, allow_zero=allow_zero)
+        if maximum is not None and number > maximum:
+            raise CellError(f"En fazla {maximum} olabilir")
+        return number, None
+
+    return parse
 
 
 COLUMNS: dict[ImportKind, tuple[Column, ...]] = {
@@ -50,6 +56,8 @@ COLUMNS: dict[ImportKind, tuple[Column, ...]] = {
         Column("birim", "unit", _text(20), "adet"),
         Column("kritik_esik", "min_stock_threshold", _number(3), "20"),
         Column("emniyet_stogu", "safety_stock", _number(3), "5"),
+        Column("teslim_suresi", "lead_time_days", _number(0, maximum=365), "7"),
+        Column("birim_maliyet", "unit_cost", _number(2, allow_zero=False), "8,50"),
         Column("baslangic_stogu", "initial_stock", _number(3), "100"),
     ),
     ImportKind.SALES: (

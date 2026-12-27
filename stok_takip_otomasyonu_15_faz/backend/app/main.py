@@ -22,8 +22,10 @@ from app.routers import (
     imports,
     notifications,
     products,
+    recommendations,
     sales,
     stocks,
+    tasks,
     users,
 )
 
@@ -72,6 +74,8 @@ def create_app() -> FastAPI:
         imports,
         dashboard,
         forecasts,
+        tasks,
+        recommendations,
         sales,
     )
     for module in protected:

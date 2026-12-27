@@ -1,5 +1,6 @@
 """Zaman sıralı doğrulama ve ürün başına model seçimi."""
 
+from collections.abc import Callable
 from concurrent.futures import Executor
 from dataclasses import dataclass
 
@@ -65,7 +66,9 @@ def forecast_all(panel: Panel, executor: Executor) -> tuple[Array, lgb.Booster |
     return np.stack([results[name] for name in MODELS]), booster
 
 
-def select_models(panel: Panel, executor: Executor) -> Selection:
+def select_models(
+    panel: Panel, executor: Executor, on_fold: Callable[[], None] = lambda: None
+) -> Selection:
     """Her ürün için geçmiş denemelerde RMSE'si en düşük modeli seçer."""
     products = len(panel.product_ids)
     squared = np.zeros((len(MODELS), products))
@@ -74,6 +77,7 @@ def select_models(panel: Panel, executor: Executor) -> Selection:
         origin = panel.days - offset
         rows = np.flatnonzero(panel.first_day <= origin - MIN_TRAINING_DAYS)
         if origin <= 0 or not len(rows):
+            on_fold()
             continue
         past = panel.until(origin)
         position = {name: index for index, name in enumerate(past.product_ids)}
@@ -83,6 +87,7 @@ def select_models(panel: Panel, executor: Executor) -> Selection:
         # Bir denemede uygulanamayan model NaN olur ve o ürün için elenir.
         squared[:, rows] += np.sum((predicted - actual) ** 2, axis=2)
         days[rows] += offset
+        on_fold()
     rmse = np.sqrt(np.divide(squared, days, out=np.full_like(squared, np.nan), where=days > 0))
     tested = days > 0
     best = np.where(tested, np.argmin(np.nan_to_num(rmse, nan=np.inf), axis=0), -1)
