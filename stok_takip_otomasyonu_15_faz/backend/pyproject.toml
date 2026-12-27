@@ -1,0 +1,40 @@
+[project]
+name = "stok-takip-backend"
+version = "0.1.0"
+description = "Stok Takip ve Talep Tahmin Otomasyonu API"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ANN", "ASYNC"]
+
+[tool.ruff.lint.isort]
+# Yerel alembic/ klasörü paketle karıştırılmasın
+known-third-party = ["alembic"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["statsforecast.*", "lightgbm.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

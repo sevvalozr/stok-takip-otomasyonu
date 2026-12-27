@@ -6,8 +6,8 @@
 ---
 
 ## TODO Listesi
-- [ ] Hızlı istatistiksel zaman serisi modeli (**Prophet** veya **StatsForecast AutoARIMA/ETS**) ile makine öğrenmesi modelini (**LightGBM**) içeren modüler tahmin motoru yaz.
-- [ ] Her ürünün veri geçmişi uzunluğuna göre en düşük hata oranını (**MAPE** ve **RMSE**) veren modeli otomatik seçen çapraz doğrulama (Time-Series Split) mekanizması kur.
-- [ ] Tahmin çıktılarını tek bir rakam yerine **%95 Güven Aralığı** (`lower_bound`, `expected_demand`, `upper_bound`) ile üret.
-- [ ] Eğitilmiş modelleri her firma (`tenant_id`) için izole şekilde sıkıştırılmış (Joblib/ONNX) olarak sakla ve versiyonla.
-- [ ] **Faz Doğrulama:** Örnek perakende satış verisi üzerinde MAPE hata oranını ölç ve tahmin sonuçlarını veritabanına yaz (`faz10_ozet.md`).
+- [x] Hızlı istatistiksel zaman serisi modeli (**Prophet** veya **StatsForecast AutoARIMA/ETS**) ile makine öğrenmesi modelini (**LightGBM**) içeren modüler tahmin motoru yaz.
+- [x] Her ürünün veri geçmişi uzunluğuna göre en düşük hata oranını (**MAPE** ve **RMSE**) veren modeli otomatik seçen çapraz doğrulama (Time-Series Split) mekanizması kur.
+- [x] Tahmin çıktılarını tek bir rakam yerine **%95 Güven Aralığı** (`lower_bound`, `expected_demand`, `upper_bound`) ile üret.
+- [x] Eğitilmiş modelleri her firma (`tenant_id`) için izole şekilde sıkıştırılmış (Joblib/ONNX) olarak sakla ve versiyonla.
+- [x] **Faz Doğrulama:** Örnek perakende satış verisi üzerinde MAPE hata oranını ölç ve tahmin sonuçlarını veritabanına yaz (`faz10_ozet.md`).

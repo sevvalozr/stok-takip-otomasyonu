@@ -1,0 +1,47 @@
+# Yalnızca geliştirme ortamı içindir; üretim yapılandırması Faz 15'te eklenecek.
+name: stok-takip
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?.env dosyasında tanımlayın}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD:?.env dosyasında tanımlayın}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?.env dosyasında tanımlayın}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d stok_takip"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Yerel sahte posta kutusu: e-postalar dışarı gitmez, http://localhost:8025 adresinde görünür
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?.env dosyasında tanımlayın}
+    command:
+      ["sh", "-c", 'exec redis-server --requirepass "$$REDISCLI_AUTH" --save "" --maxmemory 128mb']
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db_data:

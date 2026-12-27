@@ -6,9 +6,9 @@
 ---
 
 ## TODO Listesi
-- [ ] Redis destekli **Rate Limiting** (API istek sınırlama) middleware'i ekle (Giriş endpoint'leri için dakikada max 5 deneme, genel API için dakikada 120 istek).
-- [ ] Hassas ticari veriler (tedarikçi alış fiyatları, özel iskonto oranları) için **AES-256 (Fernet)** tabanlı alan bazlı şifreleme (Encryption at Rest) yardımcı sınıfı yaz.
-- [ ] Sıkı **CORS** politikası tanımla; yalnızca izin verilen frontend alan adlarına izin ver.
-- [ ] Global hata yakalayıcı (Exception Handler) yaz; canlı ortamda stack trace veya veritabanı hata detaylarının kullanıcıya sızmasını engelle.
-- [ ] Tüm gelen JSON ve query parametrelerinde katı Pydantic doğrulaması ve XSS/SQLi sanitizasyonu uygula.
-- [ ] **Faz Doğrulama:** Saniyede 50 istek göndererek Rate Limiter'ın `429 Too Many Requests` döndüğünü doğrula (`faz04_ozet.md`).
+- [x] Redis destekli **Rate Limiting** (API istek sınırlama) middleware'i ekle (Giriş endpoint'leri için dakikada max 5 deneme, genel API için dakikada 120 istek).
+- [x] Hassas ticari veriler (tedarikçi alış fiyatları, özel iskonto oranları) için **AES-256 (Fernet)** tabanlı alan bazlı şifreleme (Encryption at Rest) yardımcı sınıfı yaz.
+- [x] Sıkı **CORS** politikası tanımla; yalnızca izin verilen frontend alan adlarına izin ver.
+- [x] Global hata yakalayıcı (Exception Handler) yaz; canlı ortamda stack trace veya veritabanı hata detaylarının kullanıcıya sızmasını engelle.
+- [x] Tüm gelen JSON ve query parametrelerinde katı Pydantic doğrulaması ve XSS/SQLi sanitizasyonu uygula.
+- [x] **Faz Doğrulama:** Saniyede 50 istek göndererek Rate Limiter'ın `429 Too Many Requests` döndüğünü doğrula (`faz04_ozet.md`).

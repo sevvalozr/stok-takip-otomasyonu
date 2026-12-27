@@ -1,0 +1,27 @@
+# Ortam değişkenleri
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Çıktılar ve veri dosyaları
+dist/
+build/
+*.log
+*.csv
+*.xlsx
+*.xls
