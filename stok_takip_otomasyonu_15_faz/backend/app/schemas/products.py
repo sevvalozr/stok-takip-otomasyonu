@@ -51,6 +51,8 @@ class ProductUpdateRequest(StrictRequest):
 
 
 class ProductQuery(CursorQuery):
+    # Ekran 10.000 ürünü dakikadaki istek sınırına takılmadan gezebilmelidir
+    limit: int = Field(default=50, ge=1, le=500)
     q: str | None = Field(default=None, min_length=2, max_length=100)
     category: Category | None = None
     low_stock: bool = Field(default=False, description="Yalnızca kritik eşiğin altındakiler")

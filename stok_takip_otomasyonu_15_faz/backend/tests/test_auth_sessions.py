@@ -8,6 +8,7 @@ from httpx2 import AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.auth.sessions import REUSE_TOLERANCE
 from app.auth.tokens import decode_access_token, parse_opaque_token
 from app.core.config import get_settings
 from app.database import find_tenant_id, tenant_session
@@ -65,6 +66,18 @@ async def test_short_password_is_rejected(client: AsyncClient) -> None:
     assert (await client.post("/auth/register", json=body)).status_code == 422
 
 
+async def _pass_time(account: Account) -> None:
+    """Kullanılmış token'ları tolerans süresinden eski yapar."""
+    tenant = await find_tenant_id(account.slug)
+    assert tenant
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.used_at.is_not(None))
+            .values(used_at=RefreshToken.used_at - REUSE_TOLERANCE)
+        )
+
+
 async def test_rotation_and_reuse_revokes_session(client: AsyncClient) -> None:
     account = await register(client)
     other_session = refresh_cookie(await login(client, account.slug, account.email))
@@ -75,6 +88,7 @@ async def test_rotation_and_reuse_revokes_session(client: AsyncClient) -> None:
     assert new_refresh != account.refresh_token
     assert await me_status(client, new_access) == 200
 
+    await _pass_time(account)
     # Çalınmış (kullanılmış) token gelince zincirin geçerli token'ı da iptal olur.
     assert (await refresh(client, account.refresh_token)).status_code == 401
     assert (await refresh(client, new_refresh)).status_code == 401
@@ -82,10 +96,29 @@ async def test_rotation_and_reuse_revokes_session(client: AsyncClient) -> None:
     assert (await refresh(client, other_session)).status_code == 200
 
 
-async def test_concurrent_refresh_succeeds_once(client: AsyncClient) -> None:
+async def test_lost_response_can_be_retried_but_theft_is_still_detected(
+    client: AsyncClient,
+) -> None:
+    account = await register(client)
+    first = refresh_cookie(await refresh(client, account.refresh_token))
+    # Yanıt sayfaya ulaşmadı: tarayıcı aynı token'ı yeniden gönderir
+    second = refresh_cookie(await refresh(client, account.refresh_token))
+    third = refresh_cookie(await refresh(client, second))
+    # Zincir ikiye bölünmez: ilk yanıtın token'ı elindeyse o kişi oturumu iptal ettirir
+    await _pass_time(account)
+    assert (await refresh(client, first)).status_code == 401
+    assert (await refresh(client, third)).status_code == 401
+
+
+async def test_concurrent_refresh_leaves_one_valid_token(client: AsyncClient) -> None:
     account = await register(client)
     results = await asyncio.gather(*(refresh(client, account.refresh_token) for _ in range(5)))
-    assert sorted(r.status_code for r in results) == [200, 401, 401, 401, 401]
+    assert [response.status_code for response in results] == [200] * 5
+    tenant = await find_tenant_id(account.slug)
+    assert tenant
+    async with tenant_session(tenant) as session:
+        unused = await session.scalars(select(RefreshToken).where(RefreshToken.used_at.is_(None)))
+        assert len(unused.all()) == 1
 
 
 async def test_logout_revokes_session_immediately(client: AsyncClient) -> None:

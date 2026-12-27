@@ -13,6 +13,9 @@ from app.models import RefreshToken, Tenant, User
 from app.services import audit_service
 from app.services.audit_service import Actor, AuditAction
 
+# Sayfa, yenileme yanıtı gelmeden kapanırsa (hızlı F5) tarayıcı eski token'ı yeniden gönderir.
+REUSE_TOLERANCE = timedelta(seconds=10)
+
 
 @dataclass(frozen=True)
 class IssuedTokens:
@@ -58,7 +61,7 @@ def open_session(session: AsyncSession, user: User) -> IssuedTokens:
 
 
 async def rotate_session(raw_token: str) -> IssuedTokens | None:
-    """Refresh token'ı yenisiyle değiştirir; kullanılmış token gelirse oturumu iptal eder."""
+    """Refresh token'ı yenisiyle değiştirir; eskiden kullanılmışsa oturumu iptal eder."""
     parsed = parse_opaque_token(raw_token)
     if parsed is None:
         return None
@@ -71,10 +74,10 @@ async def rotate_session(raw_token: str) -> IssuedTokens | None:
         user = await lock_user(session, token.user_id)
         # Kilit beklenirken token başka bir istekte kullanılmış olabilir.
         await session.refresh(token)
-        if token.used_at is not None:
+        now = datetime.now(UTC)
+        if token.used_at is not None and now - token.used_at > REUSE_TOLERANCE:
             await _revoke(session, token.session_id)
             return None
-        now = datetime.now(UTC)
         if (
             user is None
             or token.revoked_at is not None
@@ -82,7 +85,14 @@ async def rotate_session(raw_token: str) -> IssuedTokens | None:
             or not await _tenant_is_active(session, parsed.tenant_id)
         ):
             return None
-        token.used_at = now
+        # Oturumda tek geçerli token kalır. Tolerans içinde yeniden kullanımda ilk yanıtın
+        # token'ı da kullanılmış sayılır: çalınmışsa, asıl sahibinin sonraki yenilemesi oturumu
+        # iptal eder.
+        await session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.session_id == token.session_id, RefreshToken.used_at.is_(None))
+            .values(used_at=now)
+        )
         # Süre uzatılmaz: oturum, girişten sonra en fazla refresh_token_days yaşar.
         return _issue(session, user, token.session_id, token.expires_at)
 

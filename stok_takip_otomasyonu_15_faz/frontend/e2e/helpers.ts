@@ -1,0 +1,34 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+export const COMPANY = {
+  slug: "e2e-firma",
+  email: "admin@example.com",
+  password: "dogru-parola-123",
+};
+export const PRODUCT_COUNT = 10_000;
+
+export async function login(page: Page): Promise<void> {
+  await page.goto("/giris");
+  await page.getByLabel("Firma kodu").fill(COMPANY.slug);
+  await page.getByLabel("E-posta").fill(COMPANY.email);
+  await page.getByLabel("Parola", { exact: true }).fill(COMPANY.password);
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(rows(page).first()).toBeVisible();
+}
+
+export function rows(page: Page): Locator {
+  return page.getByTestId("product-row");
+}
+
+/** Sayfadaki hataları toplar: içerik güvenliği ihlalleri de konsola yazılır. */
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    // Beklenen 4xx yanıtlarını tarayıcı kendisi yazar
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) {
+      errors.push(message.text());
+    }
+  });
+  return errors;
+}

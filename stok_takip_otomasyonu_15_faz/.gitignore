@@ -25,3 +25,7 @@ build/
 *.csv
 *.xlsx
 *.xls
+
+# Uçtan uca test çıktıları
+test-results/
+playwright-report/

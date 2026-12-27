@@ -1,59 +1,58 @@
-# Faz 11 Uygulama Planı: Arka Plan Görevleri ve Akıllı Sipariş Önerisi
+# Faz 12 Uygulama Planı: Arayüz Temeli ve Stok Ekranı
 
-**Durum:** Onaylandı ve uygulandı. Sonuçlar: `faz11_ozet.md`.
-**Kapsam dışı:** Ekranlar (Faz 12-13), PDF/Excel sipariş formu (Faz 14), tedarikçi kayıtları ve açık sipariş takibi.
+**Durum:** Onaylandı ve uygulandı. Sonuçlar: `faz12_ozet.md`.
+**Kapsam dışı:** Tahmin grafikleri (Faz 13); dosya yükleme sihirbazı, komut paleti, bildirimler, koyu tema ve sipariş formu (Faz 14); canlıya alma (Faz 15).
 
-## 1. Dosyalar
-| Dosya | İçerik |
+## 1. Ekranlar
+| Adres | İçerik |
 |---|---|
-| `backend/app/workers/` | Celery uygulaması ve tahmin görevi |
-| `backend/app/services/task_service.py`, `routers/tasks.py` | Görev başlatma ve durum sorgulama |
-| `backend/app/services/recommendation_service.py`, `routers/recommendations.py` | Sipariş hesabı ve uç noktaları |
-| `backend/alembic/versions/0009_*` | `background_tasks` ve `reorder_settings` tabloları (RLS'li), ürüne iki yeni alan |
+| `/giris`, `/kayit` | Giriş ve yeni firma kaydı |
+| `/parola-unuttum`, `/parola-sifirla` | Parola sıfırlama; e-postadaki bağlantı bu adrese gider |
+| `/inventory` | Stok listesi: arama, kategori ve kritik stok filtresi, stok hareketi |
 
-Yeni paket: `celery 5.7.0` (mevcut Redis istemcisiyle uyumlu).
+Ana adres (`/`) stok listesine, oturum yoksa girişe yönlendirir. Menüde yalnızca çalışan sayfalar görünür.
 
-## 2. Görev kuyruğu
-- `POST /forecasts/run` anında `task_id` döndürür; hesap ayrı bir işçi programında çalışır. `Admin` ve `Depo_Sorumlusu` başlatabilir.
-- `GET /tasks/{id}`: durum (bekliyor, çalışıyor, tamamlandı, başarısız), yüzde (0-100) ve bulunduğu adım.
-- Yüzde, tamamlanan hesap adımlarından gelir; süreye bakarak uydurulmaz.
-- Firma başına aynı anda tek tahmin çalışır. İkinci istek, süren görevin `task_id` değerini döndürür.
-- Görev durumu Redis'te değil PostgreSQL'de tutulur: firma izolasyonunu RLS sağlar ve Redis yeniden başlayınca geçmiş kaybolmaz. Kuyruğa yalnızca firma ve görev kimliği yazılır.
-- **Windows:** Celery'nin çoklu işlem biçimi (`prefork`) denemede görevleri çalıştırmadı, tekli biçimi (`solo`) çalıştı. İşçi `solo` ile açılır; hesap zaten kendi içinde paralel çalışıyor. Aynı anda birden fazla firma için ek işçi açılır.
-
-## 3. Hata ve yeniden deneme
-- Geçici hatalarda (veritabanı veya bağlantı) en fazla 3 yeniden deneme: 30, 60 ve 120 saniye arayla. Deneme sayısı durumda görünür.
-- Kalıcı hatalarda (ör. satış yok) yeniden denenmez; nedeni kullanıcıya açık bir cümleyle gösterilir, teknik ayrıntı yalnızca günlüğe yazılır.
-- İşçi kapanırsa veya Redis kuyruğu silinirse görev sonsuza kadar "çalışıyor" kalmaz: düzenli yaşam sinyali kesilen görev başarısız sayılır ve yeniden başlatılabilir.
-
-## 4. Sipariş önerisi
-`GET /recommendations`: aciliyete göre sıralı liste. Her satırda ne zaman, kaç adet ve hesabın dayandığı sayılar bulunur.
-
-| Değer | Hesap |
+## 2. Dosyalar ve paketler
+| Yer | İçerik |
 |---|---|
-| Teslim süresi talebi | Tahminin bugünden teslim gününe kadarki toplamı |
-| Emniyet stoğu | Üründe girilmişse o; yoksa 1,65 × günlük hata × √teslim süresi (yaklaşık %95 hizmet düzeyi) |
-| Sipariş noktası | Teslim süresi talebi + emniyet stoğu |
-| Sipariş tarihi | Stoğun sipariş noktasına ineceği ilk gün; şimdiden altındaysa bugün |
-| Miktar | EOQ = √(2 × yıllık talep × sipariş maliyeti / yıllık elde tutma maliyeti) |
+| `frontend/src/lib/` | API istemcisi, oturum, sorgu ayarları, biçimlendirme |
+| `frontend/src/components/ui/` | Shadcn/UI bileşenleri |
+| `frontend/src/components/layout/` | Kenar menü, üst çubuk, sayfa iskeleti |
+| `frontend/src/app/` | Oturum sayfaları ve `inventory/` |
 
-- Yeni ürün alanları: teslim süresi ve birim maliyet. Ürün şablonuna da eklenir.
-- Firma ayarı (`reorder_settings`): varsayılan teslim süresi 7 gün, sipariş maliyeti, yıllık elde tutma oranı (%20).
-- Maliyetler girilmemişse EOQ hesaplanamaz; 30 günlük talep önerilir ve satırda hangi yöntemin kullanıldığı yazar.
-- Miktar en az sipariş noktasındaki açığı kapatır. `adet` birimli ürünler yukarı yuvarlanır.
-- Emniyet stoğunda güven aralığının üst sınırı kullanılmaz: Faz 10'da aralıklar çok geniş çıktı ve gereksiz büyük siparişe yol açardı.
-- Öneri istendiği anda hesaplanır; stok hareketi hemen yansır.
-- Tahminin başlangıcı 14 günden eskiyse satır "tahmin eski" olarak işaretlenir. Tahmini olmayan ürün için öneri üretilmez.
-- **Sınır:** Yolda olan siparişler sistemde tutulmadığı için, sipariş verilen ürün mal gelene kadar listede kalır.
+- **Çalışma:** Tailwind 4, Shadcn/UI (Radix), TanStack Query 5, TanStack Virtual 3, `sonner` (kısa bildirimler), `lucide-react` (simgeler).
+- **Geliştirme:** Biome (kod denetimi), Vitest (birim testi), Playwright (kurulu Chrome ile; ayrıca tarayıcı indirilmez).
+- API türleri backend'in OpenAPI belgesinden üretilir; elle yazılmaz. Üretilen bu dosya 300 satır sınırının dışındadır.
 
-## 5. Doğrulama
-1. 1.000 ürünlük tahmin çalışırken API yanıt süreleri; görevsiz ölçümle karşılaştırma. İşçinin işlemci önceliği düşürülür. Etki varsa sonuç olduğu gibi raporlanır.
-2. Yüzdenin geriye gitmediği ve 100'e ulaştığı; başka firmanın görevinin görülemediği.
-3. Geçici hatada yeniden deneme aralıkları; işçi ortada kapatılınca görevin kilitli kalmaması.
-4. Sipariş hesapları elle hesaplanan örneklerle: yeterli stok, acil ürün, maliyetsiz ürün, talebi sıfır ürün, 90 günü aşan teslim süresi.
-5. pytest, ruff ve mypy temiz geçer. Sonuçlar `faz11_ozet.md` dosyasına yazılır.
+## 3. Oturum
+- Erişim anahtarı yalnızca bellekte tutulur, `localStorage`'a yazılmaz. Yenileme anahtarını tarayıcı, sayfa kodunun okuyamadığı çerezde saklar.
+- Süresi dolan istek, anahtar yenilenip bir kez kendiliğinden yinelenir. Yenilenemezse giriş sayfası açılır ve sonra kalınan sayfaya dönülür.
+- Aynı anda tek yenileme isteği gider; sekmeler arasında da (Web Locks). Aksi halde backend oturumu iptal eder.
+- Bir sekmede çıkış yapılınca diğerleri de çıkar ve önbellekteki veriler silinir.
+- **Bilinen risk:** Yenileme yanıtı gelmeden F5'e basılırsa eski anahtar ikinci kez kullanılmış sayılır ve oturum kapanabilir. Bu önce sınanır. Olursa backend, yeni kullanılmış anahtarı 10 saniye boyunca hırsızlık saymaz. Bu, çalınan anahtarın fark edilmesini en fazla o kadar geciktirir.
+- Sayfalara, yabancı kod çalışmasını engelleyen içerik güvenlik politikası (CSP) eklenir.
 
-## 6. Onay gereken karar
-**CSV/Excel aktarımı da bu fazda arka plana alınsın mı?** Faz 7'de bunun gerekeceğini belirtmiştim, ancak Faz 11 belgesinde yok.
-- **Öneri: şimdi alınmasın.** 50.000 ürünlük dosya 20-30 saniyede bitiyor ve ekran bunu bekleyebilir. Arka plan için yüklenen dosyaların sunucuda saklanması, işçiyle paylaşılması ve silinmesi gerekir. Kuyruk hazır olacağından, çok büyük dosyalar gerçekten kullanılırsa Faz 15'ten önce eklenebilir.
-- **Alternatif: alınsın.** Büyük dosyalarda da yüzde görünür; faz belirgin biçimde uzar.
+## 4. Stok listesi
+- Yalnızca ekranda görünen satırlar çizilir. Kaydırdıkça sonraki sayfa kendiliğinden yüklenir.
+- Backend değişikliği: ürün listesinde sayfa boyu üst sınırı 100'den 500'e çıkar. Aksi halde 10.000 ürünü gezmek 100 istek tutar ve dakikada 120 istek sınırına dayanır.
+- **Stok hareketi:** Giriş, çıkış, iade ve sayım. Yeni miktar ekranda hemen görünür; sunucu reddederse eski değere döner ve nedeni yazılır. Son miktar her zaman sunucudan alınır.
+- Bağlantı kesilirse hareket kendiliğinden yinelenmez; aksi halde aynı hareket iki kez kaydedilebilir.
+- Yetkiye göre: Analist hareket düğmelerini görmez.
+- Yüklenirken satır biçiminde iskelet; boş liste, hata ve sonuçsuz arama için ayrı ekranlar.
+
+## 5. Telefon ve el terminali
+- Dar ekranda menü çekmeceye, tablo satırları karta dönüşür. Dokunma alanları en az 44 piksel.
+- Barkod okuyucu klavye gibi yazar: arama kutusuna okutulan barkod ürünü bulur.
+- Klavyeyle kullanım ve ekran okuyucu etiketleri baştan eklenir.
+
+## 6. Doğrulama
+1. 10.000 satırlık listede gerçek Chrome ile kaydırma: kare hızı, en uzun kare ve sayfadaki satır sayısı. Ekran 60 Hz olduğundan ölçülebilecek en yüksek değer 60 FPS'dir. İşlemci 4 kat yavaşlatılarak da ölçülür.
+2. Gerçek backend ile uçtan uca: kayıt, giriş, arama, stok hareketi, hatada geri dönme, çıkış.
+3. Oturum: süresi dolan anahtar, aynı anda birçok istek, iki sekme, hızlı F5.
+4. 375 piksel genişlikte taşma olmaması ve dokunma alanları.
+5. Tür denetimi, kod denetimi, `npm run build` ve backend testleri temiz geçer. Sonuçlar `faz12_ozet.md` dosyasına yazılır.
+
+## 7. Onay gereken karar
+**Ürün ekleme ve düzenleme formu bu faza eklensin mi?** Belgelerin hiçbirinde açıkça yer almıyor; en yakını Faz 14'teki ilk kurulum sihirbazı.
+- **Öneri: eklensin.** Form olmadan ekrandan ürün eklenemez ve liste Faz 14'e kadar yalnızca API üzerinden doldurulabilir. Tek bir form hem ekleme hem düzenleme için kullanılır; teslim süresi ve birim maliyet de buradan girilir. Ürün silme de eklenir (yalnızca stoğu sıfır olan ürün silinebilir).
+- **Alternatif: eklenmesin.** Faz kısalır, ekran yalnızca listeleme ve stok hareketi içerir.

@@ -1,10 +1,5 @@
-import type { ReactElement } from "react";
+import { redirect } from "next/navigation";
 
-export default function HomePage(): ReactElement {
-  return (
-    <main>
-      <h1>Stok Takip Otomasyonu</h1>
-      <p>Proje iskeleti hazır.</p>
-    </main>
-  );
+export default function HomePage(): never {
+  redirect("/inventory");
 }
