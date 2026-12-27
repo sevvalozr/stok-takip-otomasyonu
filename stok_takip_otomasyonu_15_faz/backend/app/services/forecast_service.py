@@ -56,6 +56,7 @@ def _total_row(result: ForecastResult, index: int, tenant_id: UUID, version: str
         "rmse": product.rmse,
         "wape": product.wape,
         "mape": product.mape,
+        "accuracy_30": product.accuracy_30,
         "model_version": version,
     }
     for days, values in product.totals.items():

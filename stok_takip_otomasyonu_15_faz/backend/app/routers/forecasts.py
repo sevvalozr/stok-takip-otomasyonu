@@ -11,9 +11,11 @@ from app.schemas.forecasts import (
     DailyForecast,
     ForecastTotalResponse,
     ProductForecastResponse,
+    SalesHistoryResponse,
     TotalInterval,
 )
-from app.services import forecast_service
+from app.schemas.recommendations import ReorderInputsResponse
+from app.services import forecast_service, history_service, recommendation_service
 
 router = APIRouter(tags=["forecasts"])
 
@@ -39,6 +41,21 @@ async def list_forecasts(
     totals, next_cursor = await forecast_service.list_totals(user.tenant_id, query)
     items = [ForecastTotalResponse(**_fields(total)) for total in totals]
     return Page(items=items, next_cursor=next_cursor)
+
+
+@router.get("/products/{product_id}/sales-history")
+async def get_sales_history(
+    user: CurrentUser, product_id: UUID, days: Annotated[int, Query(ge=30, le=730)] = 365
+) -> SalesHistoryResponse:
+    """Bugün henüz bitmediği için dahil edilmez."""
+    history = await history_service.get_sales_history(user.tenant_id, product_id, days)
+    return SalesHistoryResponse(days=history)
+
+
+@router.get("/products/{product_id}/reorder")
+async def get_product_reorder(user: CurrentUser, product_id: UUID) -> ReorderInputsResponse:
+    """Senaryo hesabının girdileri ve bu ürünün sipariş önerisi."""
+    return await recommendation_service.get_product_reorder(user.tenant_id, product_id)
 
 
 @router.get("/products/{product_id}/forecast")

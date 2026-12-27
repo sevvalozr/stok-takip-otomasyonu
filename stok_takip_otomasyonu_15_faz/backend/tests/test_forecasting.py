@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from app.database import tenant_session
 from app.ml_engine.dataset import PRODUCT_SCHEMA, SALES_SCHEMA, SalesData, load_sales_data
-from app.ml_engine.evaluation import MODELS, forecast_all, measure, select_models
+from app.ml_engine.evaluation import MODELS, forecast_all, measure, monthly_accuracy, select_models
 from app.ml_engine.forecasting import ForecastResult, run_forecast
 from app.ml_engine.intervals import Spread, bounds, learn_limits
 from app.ml_engine.models import global_model
@@ -81,6 +81,23 @@ def test_metrics_match_hand_calculation() -> None:
     assert metrics.rmse == pytest.approx([(2 / 3) ** 0.5, 1.0])
     assert metrics.wape[0] == pytest.approx(2 / 6) and np.isnan(metrics.wape[1])
     assert metrics.mape[0] == pytest.approx(0.25) and np.isnan(metrics.mape[1])
+
+
+def test_monthly_accuracy_compares_totals_not_days() -> None:
+    actual = np.zeros((4, 90))
+    actual[0, ::30] = 60  # ayda bir gün 60 adet
+    actual[2, :] = 1
+    actual[3, 30:] = np.nan  # yalnızca bir ay ölçülebildi
+    actual[3, :30] = 2
+    predicted = np.full((4, 90), 2.0)
+    predicted[2] = 5
+    predicted[3, :30] = 1.5
+    predicted[3, 30:] = np.nan
+    accuracy = monthly_accuracy(actual, predicted)
+    assert accuracy[0] == 1
+    assert np.isnan(accuracy[1])  # satış yok
+    assert accuracy[2] == 0  # hata satıştan büyük
+    assert accuracy[3] == pytest.approx(0.75)
 
 
 def test_seasonal_average_continues_the_week() -> None:
@@ -214,6 +231,7 @@ async def test_forecasts_are_stored_replaced_and_isolated(
     week = sum(float(day["expected_demand"]) for day in detail["daily"][:7])
     assert [total["days"] for total in detail["totals"]] == [7, 30, 90]
     assert float(detail["totals"][0]["expected_demand"]) == pytest.approx(week, abs=0.01)
+    assert detail["accuracy_30"] is None  # 100 günlük geçmiş ölçmeye yetmez
     listed = await get(client, admin, "/forecasts")
     assert {item["product_id"] for item in listed} == {product, new}
     page = (await client.get("/forecasts?limit=1", headers=admin.headers)).json()

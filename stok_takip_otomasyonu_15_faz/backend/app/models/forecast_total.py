@@ -42,6 +42,7 @@ class ForecastTotal(IdMixin, TenantMixin, CreatedAtMixin, Base):
     rmse: Mapped[float | None]
     wape: Mapped[float | None]
     mape: Mapped[float | None]
+    accuracy_30: Mapped[float | None]
     model_version: Mapped[str] = mapped_column(String(100))
 
 

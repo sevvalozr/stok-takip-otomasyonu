@@ -23,6 +23,9 @@ class ForecastTotalResponse(BaseModel):
     rmse: float | None
     wape: float | None = Field(description="Toplam hata / toplam satış")
     mape: float | None = Field(description="Yalnızca satış olan günler")
+    accuracy_30: float | None = Field(
+        description="30 günlük toplamların isabeti, 0-1; modelin görmediği son dönemde ölçülür"
+    )
     model_version: str
     created_at: datetime
 
@@ -34,6 +37,20 @@ class DailyForecast(BaseModel):
     lower_bound: Decimal
     expected_demand: Decimal
     upper_bound: Decimal
+
+
+class SalesDay(BaseModel):
+    day: date
+    quantity: Decimal
+    usual_limit: Decimal | None = Field(
+        description="Yalnızca olağan dışı satışta: önceki satışlara göre olağan üst sınır"
+    )
+
+
+class SalesHistoryResponse(BaseModel):
+    """İlk satıştan son satış gününe kadar her gün; satışsız gün 0'dır."""
+
+    days: list[SalesDay]
 
 
 class ProductForecastResponse(ForecastTotalResponse):

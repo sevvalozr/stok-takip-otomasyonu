@@ -1,58 +1,67 @@
-# Faz 12 Uygulama Planı: Arayüz Temeli ve Stok Ekranı
+# Faz 13 Uygulama Planı: Tahmin Grafikleri ve Senaryo Aracı
 
-**Durum:** Onaylandı ve uygulandı. Sonuçlar: `faz12_ozet.md`.
-**Kapsam dışı:** Tahmin grafikleri (Faz 13); dosya yükleme sihirbazı, komut paleti, bildirimler, koyu tema ve sipariş formu (Faz 14); canlıya alma (Faz 15).
+**Durum:** Onaylandı ve uygulandı. Sonuçlar: `faz13_ozet.md`.
+**Kapsam dışı:** Dosya yükleme sihirbazı ve sipariş formu (Faz 14); tahminin her gece kendiliğinden çalışması; yoldaki siparişlerin takibi.
 
 ## 1. Ekranlar
 | Adres | İçerik |
 |---|---|
-| `/giris`, `/kayit` | Giriş ve yeni firma kaydı |
-| `/parola-unuttum`, `/parola-sifirla` | Parola sıfırlama; e-postadaki bağlantı bu adrese gider |
-| `/inventory` | Stok listesi: arama, kategori ve kritik stok filtresi, stok hareketi |
+| `/forecasts` | Siparişi en acil ürünler, ürün arama, "Tahmini güncelle" düğmesi ve ilerleme yüzdesi |
+| `/forecasts/[id]` | Ürünün grafiği, isabet rozeti, tükenme tarihi ve senaryo aracı |
 
-Ana adres (`/`) stok listesine, oturum yoksa girişe yönlendirir. Menüde yalnızca çalışan sayfalar görünür.
+Menüye "Tahminler" eklenir. "Tahmini güncelle" düğmesini yalnızca Admin ve Depo Sorumlusu görür. Tahmin için arka plan işçisi açık olmalıdır; görev sırada beklerse ekran bunu söyler.
 
-## 2. Dosyalar ve paketler
-| Yer | İçerik |
+## 2. Backend değişiklikleri
+TODO yalnızca arayüz klasörlerini sayıyor. Ancak üç bilgi bugün API'de yok:
+
+- **Günlük satış geçmişi:** `GET /products/{id}/sales-history` son 365 günü, gün başına tek değer ve anomali işaretiyle verir. Anomali kuralı Faz 9'daki ile aynıdır, yeniden yazılmaz.
+- **Senaryo girdileri:** `GET /products/{id}/reorder` bugünün tarihini, stoğu, geçerli teslim süresini, emniyet stoğunu ve öneriyi verir. Bugün öneri yalnızca toplu listede var.
+- **Aylık isabet:** `forecast_totals` tablosuna bir alan eklenir (migration `0010`). Mevcut tahminlerde boş kalır; tahmin yeniden çalışınca dolar.
+
+## 3. Grafik (Recharts)
+- Geçmiş satış düz, tahmin kesikli çizgi; %95 aralık yarı saydam alan. Bugün, dikey çizgiyle gösterilir.
+- Tarih aralığı alttaki sürgüyle veya "30 gün / 90 gün / Tümü" düğmeleriyle seçilir.
+- Anomali günleri simgeyle işaretlenir; üzerine gelince veya dokununca miktar ve nedeni yazılır.
+- Altında ikinci grafik kalan stoğu gösterir: satış ve stok ölçekleri farklı olduğundan tek eksende karışırlar. İki grafik aynı tarih aralığını kullanır.
+- Grafik kodu yalnızca bu sayfada yüklenir; stok ekranı ağırlaşmaz.
+- Recharts, ApexCharts yerine seçildi: React bileşeni olarak çalışır ve paketi daha küçüktür.
+
+## 4. Senaryo aracı
+- İki sürgü: talep değişimi (-%50 ile +%100) ve tedarik gecikmesi (0-30 gün). Klavyeyle de çalışır; "Sıfırla" düğmesi vardır.
+- Hesap tarayıcıda yapılır, sürgü hareketinde sunucuya istek gitmez. Hiçbir şey kaydedilmez.
+- **Talep** sürgüsü günlük tahminin tamamını aynı oranda değiştirir.
+- **Gecikme** tek başına stoğu bitirmez; malın geliş gününü öteler. Bu yüzden iki sonuç gösterilir:
+
+| Sonuç | Örnek |
 |---|---|
-| `frontend/src/lib/` | API istemcisi, oturum, sorgu ayarları, biçimlendirme |
-| `frontend/src/components/ui/` | Shadcn/UI bileşenleri |
-| `frontend/src/components/layout/` | Kenar menü, üst çubuk, sayfa iskeleti |
-| `frontend/src/app/` | Oturum sayfaları ve `inventory/` |
+| Sipariş verilmezse | "Stok 14 Ocak'ta tükenir (normalde 18 Ocak)" |
+| Öneriye uyulursa | "Mal 17 Ocak'ta gelir, 3 gün stoksuz kalırsınız" |
 
-- **Çalışma:** Tailwind 4, Shadcn/UI (Radix), TanStack Query 5, TanStack Virtual 3, `sonner` (kısa bildirimler), `lucide-react` (simgeler).
-- **Geliştirme:** Biome (kod denetimi), Vitest (birim testi), Playwright (kurulu Chrome ile; ayrıca tarayıcı indirilmez).
-- API türleri backend'in OpenAPI belgesinden üretilir; elle yazılmaz. Üretilen bu dosya 300 satır sınırının dışındadır.
+- İkinci satırda sipariş günü ve miktarı normal plandaki gibi kalır; senaryo, planın ne kadar dayanıklı olduğunu gösterir. Yeni duruma göre en geç sipariş tarihi de yazılır.
+- Tükenme tarihi, sipariş listesindeki hesapla aynı kuralı kullanır. İki dilde yazılan hesabın aynı kaldığını, ortak örneklerle iki tarafta çalışan testler denetler.
 
-## 3. Oturum
-- Erişim anahtarı yalnızca bellekte tutulur, `localStorage`'a yazılmaz. Yenileme anahtarını tarayıcı, sayfa kodunun okuyamadığı çerezde saklar.
-- Süresi dolan istek, anahtar yenilenip bir kez kendiliğinden yinelenir. Yenilenemezse giriş sayfası açılır ve sonra kalınan sayfaya dönülür.
-- Aynı anda tek yenileme isteği gider; sekmeler arasında da (Web Locks). Aksi halde backend oturumu iptal eder.
-- Bir sekmede çıkış yapılınca diğerleri de çıkar ve önbellekteki veriler silinir.
-- **Bilinen risk:** Yenileme yanıtı gelmeden F5'e basılırsa eski anahtar ikinci kez kullanılmış sayılır ve oturum kapanabilir. Bu önce sınanır. Olursa backend, yeni kullanılmış anahtarı 10 saniye boyunca hırsızlık saymaz. Bu, çalınan anahtarın fark edilmesini en fazla o kadar geciktirir.
-- Sayfalara, yabancı kod çalışmasını engelleyen içerik güvenlik politikası (CSP) eklenir.
+## 5. İsabet rozeti
+TODO'daki "%94 Tahmin Güveni" ifadesi yerine **"30 günlük isabet: %78"** biçimini öneriyorum:
 
-## 4. Stok listesi
-- Yalnızca ekranda görünen satırlar çizilir. Kaydırdıkça sonraki sayfa kendiliğinden yüklenir.
-- Backend değişikliği: ürün listesinde sayfa boyu üst sınırı 100'den 500'e çıkar. Aksi halde 10.000 ürünü gezmek 100 istek tutar ve dakikada 120 istek sınırına dayanır.
-- **Stok hareketi:** Giriş, çıkış, iade ve sayım. Yeni miktar ekranda hemen görünür; sunucu reddederse eski değere döner ve nedeni yazılır. Son miktar her zaman sunucudan alınır.
-- Bağlantı kesilirse hareket kendiliğinden yinelenmez; aksi halde aynı hareket iki kez kaydedilebilir.
-- Yetkiye göre: Analist hareket düğmelerini görmez.
-- Yüklenirken satır biçiminde iskelet; boş liste, hata ve sonuçsuz arama için ayrı ekranlar.
+- "Güven" bir olasılık gibi okunur. Elimizdeki ölçü ise geçmişte ne kadar yanıldığımızdır.
+- Mevcut günlük hata ölçüsü bu iş için uygun değil: Faz 10'daki gerçek veride ortalama hata %100'dü, rozet çoğu üründe %0 yazardı. Sipariş kararı için aylık toplam daha anlamlıdır.
+- Hesap: modelin görmediği son 90 gün, üç adet 30 günlük toplama bölünür; isabet = 1 − toplam hata / toplam satış, en az 0.
+- %94 gibi değerler düzenli satılan ürünlerde beklenir. Aynı gerçek veride 30 günlük genel isabet %47'ydi.
+- Ölçülemeyen üründe yüzde yerine "Yeterli geçmiş yok" yazar. Rozetin yanında kısa açıklama bulunur.
 
-## 5. Telefon ve el terminali
-- Dar ekranda menü çekmeceye, tablo satırları karta dönüşür. Dokunma alanları en az 44 piksel.
-- Barkod okuyucu klavye gibi yazar: arama kutusuna okutulan barkod ürünü bulur.
-- Klavyeyle kullanım ve ekran okuyucu etiketleri baştan eklenir.
+## 6. Diğer durumlar
+Tahmini olmayan ürün, hiç satışı olmayan firma, tahminin 14 günden eski olması, 0 stok ve 90 günden sonraya kalan tükenme için ayrı ve açık mesajlar gösterilir. Tahmin penceresi biterse hesap ortalama hızla sürer ve ekran bunu belirtir.
 
-## 6. Doğrulama
-1. 10.000 satırlık listede gerçek Chrome ile kaydırma: kare hızı, en uzun kare ve sayfadaki satır sayısı. Ekran 60 Hz olduğundan ölçülebilecek en yüksek değer 60 FPS'dir. İşlemci 4 kat yavaşlatılarak da ölçülür.
-2. Gerçek backend ile uçtan uca: kayıt, giriş, arama, stok hareketi, hatada geri dönme, çıkış.
-3. Oturum: süresi dolan anahtar, aynı anda birçok istek, iki sekme, hızlı F5.
-4. 375 piksel genişlikte taşma olmaması ve dokunma alanları.
-5. Tür denetimi, kod denetimi, `npm run build` ve backend testleri temiz geçer. Sonuçlar `faz12_ozet.md` dosyasına yazılır.
+## 7. Deneme verisi
+"Deneme Firma"da satış geçmişi yok, bu yüzden grafikler boş görünür. Yaklaşık 20 ürün ve 2 yıllık uydurma satış ekleyen bir komut yazıp bu firmada çalıştıracağım. "Mavi Kalem" ürününe ve başka firmalara dokunulmaz.
 
-## 7. Onay gereken karar
-**Ürün ekleme ve düzenleme formu bu faza eklensin mi?** Belgelerin hiçbirinde açıkça yer almıyor; en yakını Faz 14'teki ilk kurulum sihirbazı.
-- **Öneri: eklensin.** Form olmadan ekrandan ürün eklenemez ve liste Faz 14'e kadar yalnızca API üzerinden doldurulabilir. Tek bir form hem ekleme hem düzenleme için kullanılır; teslim süresi ve birim maliyet de buradan girilir. Ürün silme de eklenir (yalnızca stoğu sıfır olan ürün silinebilir).
-- **Alternatif: eklenmesin.** Faz kısalır, ekran yalnızca listeleme ve stok hareketi içerir.
+## 8. Doğrulama
+- **Hesap testleri:** Elle hesaplanmış örnekler; her sürgü değeri için tarayıcı sonucu ile backend hesabının karşılaştırılması; talep artınca tükenme tarihinin ileri gitmemesi.
+- **Tarayıcı testleri:** Sürgü hareketi, yakınlaştırma, anomali işareti, rozet, tahmini başlatma, Analist görünümü, 375 piksel ekran.
+- **Hız:** Sürgü sürüklenirken kare süresi ölçülür. Hedef: işlemci 4 kat yavaşlatılmışken de güncellemenin 100 milisaniyenin altında kalması.
+- **Güvenlik:** Yeni uçlarda başka firmanın ürününün görülemediği sınanır.
+- Backend testleri, `ruff`, `mypy`, Biome, tür denetimi ve derleme.
+- Sonuçlar `faz13_ozet.md` dosyasına yazılır.
+
+## 9. Küçük temizlik
+Next.js'in kendiliğinden eklediği `frontend/AGENTS.md` ayardan kapatılır ve silinir.

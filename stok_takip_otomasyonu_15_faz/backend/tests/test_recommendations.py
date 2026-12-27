@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -11,6 +12,7 @@ from httpx2 import AsyncClient
 from app.database import find_tenant_id, tenant_session
 from app.models import Forecast, ForecastTotal
 from app.services.reorder import Costs, Item, Order, plan_order
+from tests import scenario_cases
 from tests.auth_helpers import Account, add_user, register
 from tests.import_helpers import upload
 from tests.product_helpers import create_product, move
@@ -218,3 +220,41 @@ async def test_saving_forecasts_does_not_block_stock_movements(client: AsyncClie
             assert (await move(client, admin, product, "GİRİŞ", 5)).status_code == 201
             imported = await upload(client, admin, "products", "sku;ad\nA;Yeni ad\n")
             assert imported.json()["updated_count"] == 1
+
+
+@pytest.mark.anyio
+async def test_product_reorder_matches_the_list(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    day = date(2026, 3, 1)
+    monkeypatch.setattr("app.services.recommendation_service.today", lambda: day)
+    admin, other = await register(client), await register(client)
+    soon = await create_product(client, admin, sku="A", lead_time_days=3)
+    plenty = await create_product(client, admin, sku="B", safety_stock=20)
+    without = await create_product(client, admin, sku="C")
+    await move(client, admin, soon, "GİRİŞ", 105)
+    await move(client, admin, plenty, "GİRİŞ", 5000)
+    for product in (soon, plenty):
+        await _add_forecast(admin, product, day - timedelta(days=2), 10)
+
+    path = "/products/{}/reorder"
+    body = (await client.get(path.format(soon), headers=admin.headers)).json()
+    listed = (await client.get("/recommendations", headers=admin.headers)).json()["items"]
+    assert [item["product_id"] for item in listed] == [soon]
+    assert body["order"] == {key: listed[0][key] for key in ("order_date", "quantity")}
+    assert body["stockout_date"] == listed[0]["stockout_date"] == "2026-03-11"
+    assert (body["today"], body["forecast_start_date"]) == ("2026-03-01", "2026-02-27")
+    assert (body["lead_time_days"], body["lead_time_is_default"]) == (3, False)
+
+    # Sipariş 90 günden uzaksa da tükenme tarihi bilinir: 5000 / 10 = 500 gün
+    far = (await client.get(path.format(plenty), headers=admin.headers)).json()
+    assert (far["order"], far["safety_stock"], far["lead_time_is_default"]) == (None, 20, True)
+    assert far["stockout_date"] == str(day + timedelta(days=499))
+    assert (await client.get(path.format(without), headers=admin.headers)).status_code == 404
+    assert (await client.get(path.format(soon), headers=other.headers)).status_code == 404
+    assert (await client.get(path.format(soon))).status_code == 401
+
+
+def test_frontend_scenario_cases_are_current() -> None:
+    """Hesap değiştiyse arayüzdeki karşılığı da değişmeli (bkz. tests/scenario_cases.py)."""
+    assert json.loads(scenario_cases.PATH.read_text(encoding="utf-8")) == scenario_cases.build()

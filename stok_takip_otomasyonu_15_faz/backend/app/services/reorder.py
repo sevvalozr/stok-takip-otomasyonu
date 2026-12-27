@@ -67,12 +67,20 @@ class _Demand:
         return len(self._total) - 1 + ceil((amount - float(self._total[-1])) / self.rate)
 
 
-def _safety_stock(item: Item, rate: float) -> float:
+def safety_stock(item: Item) -> float:
     if item.safety_stock > 0:
         return item.safety_stock
+    rate = _Demand(item).rate
     # Hatası ölçülemeyen üründe satışlar rastgele (Poisson) varsayılır.
     daily_error = item.rmse if item.rmse is not None else sqrt(rate)
     return SERVICE_FACTOR * daily_error * sqrt(max(item.lead_time_days, 1))
+
+
+def stockout_in_days(item: Item) -> int | None:
+    """Sipariş verilmezse stoğun bugünden kaç gün sonra biteceği."""
+    empty = _Demand(item).days_to_reach(item.stock)
+    # Talep n günde stoğa ulaşıyorsa stok n. günün içinde biter
+    return None if empty is None else max(0, empty - 1)
 
 
 def _economic_quantity(item: Item, costs: Costs, rate: float) -> float | None:
@@ -88,7 +96,7 @@ def plan_order(item: Item, costs: Costs) -> Order | None:
     """Önümüzdeki 90 günde sipariş gerekmiyorsa None döner."""
     demand = _Demand(item)
     lead = item.lead_time_days
-    safety = _safety_stock(item, demand.rate)
+    safety = safety_stock(item)
     # Sipariş, mal geldiğinde elde emniyet stoğu kalacak son günde verilir.
     reach = demand.days_to_reach(item.stock - safety)
     if reach is None:
@@ -110,7 +118,6 @@ def plan_order(item: Item, costs: Costs) -> Order | None:
     quantity = ceil(round(quantity * digits, 6)) / digits
     if quantity <= 0:
         return None
-    empty = demand.days_to_reach(item.stock)
     return Order(
         in_days=day,
         quantity=quantity,
@@ -119,6 +126,5 @@ def plan_order(item: Item, costs: Costs) -> Order | None:
         lead_time_demand=lead_demand,
         safety_stock=safety,
         reorder_point=reorder_point,
-        # Talep n günde stoğa ulaşıyorsa stok n. günün içinde biter
-        stockout_in_days=None if empty is None else max(0, empty - 1),
+        stockout_in_days=stockout_in_days(item),
     )

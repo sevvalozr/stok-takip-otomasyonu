@@ -22,6 +22,7 @@ from app.ml_engine.evaluation import (
     Selection,
     forecast_all,
     measure,
+    monthly_accuracy,
     pick,
     select_models,
 )
@@ -54,6 +55,7 @@ class ProductForecast:
     rmse: float | None
     wape: float | None
     mape: float | None
+    accuracy_30: float | None  # 30 günlük toplamların isabeti
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,7 @@ class _Steps:
 @dataclass(frozen=True)
 class _Holdout:
     metrics: Metrics
+    accuracy: Array
     limits: Limits
 
 
@@ -107,7 +110,11 @@ def _run_holdout(panel: Panel, executor: Executor, steps: _Steps) -> _Holdout:
         spread.rmse[rows] = selection.rmse[columns]
         spread.mean[rows] = _recent_mean(past)[columns]
     steps.reach(_ROUND)
-    return _Holdout(measure(actual, predicted), learn_limits(actual, predicted, spread))
+    return _Holdout(
+        metrics=measure(actual, predicted),
+        accuracy=monthly_accuracy(actual, predicted),
+        limits=learn_limits(actual, predicted, spread),
+    )
 
 
 def _forecast_established(
@@ -148,6 +155,7 @@ def _forecast_established(
                 rmse=rmse,
                 wape=metric(holdout.metrics.wape, row),
                 mape=metric(holdout.metrics.mape, row),
+                accuracy_30=metric(holdout.accuracy, row),
             )
         )
     return products, global_model.dump(booster) if booster else None
@@ -173,6 +181,7 @@ def _forecast_cold(cold_start: pl.DataFrame) -> list[ProductForecast]:
                 rmse=None,
                 wape=None,
                 mape=None,
+                accuracy_30=None,
             )
         )
     return products

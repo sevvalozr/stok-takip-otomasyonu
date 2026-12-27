@@ -1,6 +1,6 @@
 "use client";
 
-import { type LucideIcon, Package } from "lucide-react";
+import { type LucideIcon, Package, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
@@ -11,7 +11,10 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-const ITEMS: readonly NavItem[] = [{ href: "/inventory", label: "Stok", icon: Package }];
+const ITEMS: readonly NavItem[] = [
+  { href: "/inventory", label: "Stok", icon: Package },
+  { href: "/forecasts", label: "Tahminler", icon: TrendingUp },
+];
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }): ReactElement {
   const pathname = usePathname();

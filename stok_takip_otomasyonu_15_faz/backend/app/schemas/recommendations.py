@@ -52,3 +52,23 @@ class RecommendationResponse(BaseModel):
     forecast_start_date: date
     forecast_is_stale: bool
     low_confidence: bool
+
+
+class PlannedOrder(BaseModel):
+    order_date: date
+    quantity: Decimal
+
+
+class ReorderInputsResponse(BaseModel):
+    """Arayüzdeki senaryo hesabının girdileri; öneri listesiyle aynı değerler."""
+
+    today: date
+    forecast_start_date: date
+    forecast_is_stale: bool
+    current_stock: Decimal
+    lead_time_days: int
+    lead_time_is_default: bool
+    safety_stock: float = Field(description="Hesapta kullanılan, yuvarlanmamış değer")
+    safety_stock_is_calculated: bool
+    stockout_date: date | None = Field(description="Sipariş verilmezse stoğun biteceği gün")
+    order: PlannedOrder | None = Field(description="Boşsa 90 gün içinde sipariş gerekmez")

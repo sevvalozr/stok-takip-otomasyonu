@@ -383,6 +383,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{product_id}/sales-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sales History
+         * @description Bugün henüz bitmediği için dahil edilmez.
+         */
+        get: operations["get_sales_history_products__product_id__sales_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{product_id}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Product Reorder
+         * @description Senaryo hesabının girdileri ve bu ürünün sipariş önerisi.
+         */
+        get: operations["get_product_reorder_products__product_id__reorder_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{product_id}/forecast": {
         parameters: {
             query?: never;
@@ -677,6 +717,11 @@ export interface components {
              * @description Yalnızca satış olan günler
              */
             mape: number | null;
+            /**
+             * Accuracy 30
+             * @description 30 günlük toplamların isabeti, 0-1; modelin görmediği son dönemde ölçülür
+             */
+            accuracy_30: number | null;
             /** Model Version */
             model_version: string;
             /**
@@ -932,6 +977,16 @@ export interface components {
          * @enum {integer}
          */
         Period: 7 | 30 | 90;
+        /** PlannedOrder */
+        PlannedOrder: {
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Quantity */
+            quantity: string;
+        };
         /** ProductCreateRequest */
         ProductCreateRequest: {
             /** Sku */
@@ -993,6 +1048,11 @@ export interface components {
              * @description Yalnızca satış olan günler
              */
             mape: number | null;
+            /**
+             * Accuracy 30
+             * @description 30 günlük toplamların isabeti, 0-1; modelin görmediği son dönemde ölçülür
+             */
+            accuracy_30: number | null;
             /** Model Version */
             model_version: string;
             /**
@@ -1146,6 +1206,44 @@ export interface components {
              */
             password: string;
         };
+        /**
+         * ReorderInputsResponse
+         * @description Arayüzdeki senaryo hesabının girdileri; öneri listesiyle aynı değerler.
+         */
+        ReorderInputsResponse: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Forecast Start Date
+             * Format: date
+             */
+            forecast_start_date: string;
+            /** Forecast Is Stale */
+            forecast_is_stale: boolean;
+            /** Current Stock */
+            current_stock: string;
+            /** Lead Time Days */
+            lead_time_days: number;
+            /** Lead Time Is Default */
+            lead_time_is_default: boolean;
+            /**
+             * Safety Stock
+             * @description Hesapta kullanılan, yuvarlanmamış değer
+             */
+            safety_stock: number;
+            /** Safety Stock Is Calculated */
+            safety_stock_is_calculated: boolean;
+            /**
+             * Stockout Date
+             * @description Sipariş verilmezse stoğun biteceği gün
+             */
+            stockout_date: string | null;
+            /** @description Boşsa 90 gün içinde sipariş gerekmez */
+            order: components["schemas"]["PlannedOrder"] | null;
+        };
         /** ReorderSettingsBody */
         "ReorderSettingsBody-Input": {
             /**
@@ -1228,6 +1326,29 @@ export interface components {
             /** Current Stock */
             current_stock: string;
             sale: components["schemas"]["SaleResponse"];
+        };
+        /** SalesDay */
+        SalesDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Usual Limit
+             * @description Yalnızca olağan dışı satışta: önceki satışlara göre olağan üst sınır
+             */
+            usual_limit: string | null;
+        };
+        /**
+         * SalesHistoryResponse
+         * @description İlk satıştan son satış gününe kadar her gün; satışsız gün 0'dır.
+         */
+        SalesHistoryResponse: {
+            /** Days */
+            days: components["schemas"]["SalesDay"][];
         };
         /**
          * SalesTotals
@@ -2233,6 +2354,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ForecastTotalResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sales_history_products__product_id__sales_history_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_product_reorder_products__product_id__reorder_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderInputsResponse"];
                 };
             };
             /** @description Validation Error */

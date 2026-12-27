@@ -51,6 +51,17 @@ def measure(actual: Array, predicted: Array) -> Metrics:
     )
 
 
+def monthly_accuracy(actual: Array, predicted: Array) -> Array:
+    """30 günlük toplamların isabeti (0-1): 1 - toplam hata / toplam satış.
+
+    Gün gün sapma birbirini götürür; sipariş kararı için önemli olan aylık toplamdır.
+    """
+    shape = (len(actual), -1, 30)
+    sales, expected = (table.reshape(shape).sum(axis=2) for table in (actual, predicted))
+    error = np.abs(sales - expected)  # ölçülmeyen ay NaN kalır
+    return np.maximum(0.0, 1 - _ratio(np.nansum(error, axis=1), np.nansum(sales, axis=1)))
+
+
 def forecast_all(panel: Panel, executor: Executor) -> tuple[Array, lgb.Booster | None]:
     """Panelin sonrasını tüm modellerle tahmin eder: [model, ürün, gün]."""
     first_day = panel.first_day

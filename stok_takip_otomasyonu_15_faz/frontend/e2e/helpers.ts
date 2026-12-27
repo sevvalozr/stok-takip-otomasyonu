@@ -7,9 +7,9 @@ export const COMPANY = {
 };
 export const PRODUCT_COUNT = 10_000;
 
-export async function login(page: Page): Promise<void> {
+export async function login(page: Page, slug = COMPANY.slug): Promise<void> {
   await page.goto("/giris");
-  await page.getByLabel("Firma kodu").fill(COMPANY.slug);
+  await page.getByLabel("Firma kodu").fill(slug);
   await page.getByLabel("E-posta").fill(COMPANY.email);
   await page.getByLabel("Parola", { exact: true }).fill(COMPANY.password);
   await page.getByRole("button", { name: "Giriş yap" }).click();
