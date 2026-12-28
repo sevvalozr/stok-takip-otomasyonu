@@ -1,9 +1,9 @@
 from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.core.encryption import FieldCipher
@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     redis_url: SecretStr
     field_encryption_keys: SecretStr
 
+    # Üretimde API, arayüzle aynı alan adında bu yolun altındadır; Nginx yolu keserek iletir
+    api_prefix: str = Field(default="", pattern=r"^(/[a-z0-9-]+)?$")
+    api_workers: int = Field(default=1, ge=1, le=64)
+    # X-Forwarded-For başlığına güvenilen tek adres; boşsa hiç okunmaz
+    trusted_proxy: str = Field(default="", pattern=r"^[0-9a-fA-F.:]*$")
+    sentry_dsn: SecretStr | None = None
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def split_origins(cls, value: object) -> object:
@@ -69,6 +76,21 @@ class Settings(BaseSettings):
     def check_encryption_keys(cls, value: SecretStr) -> SecretStr:
         FieldCipher.from_config(value.get_secret_value())
         return value
+
+    @field_validator("sentry_dsn", "smtp_username", "smtp_password", mode="before")
+    @classmethod
+    def empty_is_none(cls, value: object) -> object:
+        return value or None
+
+    @model_validator(mode="after")
+    def check_production(self) -> Self:
+        """Geliştirme ayarlarıyla canlıya çıkılmasını önler."""
+        if self.environment != "production":
+            return self
+        addresses = (self.frontend_url, *self.cors_origins)
+        if any(not address.startswith("https://") for address in addresses):
+            raise ValueError("Üretimde FRONTEND_URL ve CORS_ORIGINS https ile başlamalıdır")
+        return self
 
     @cached_property
     def field_cipher(self) -> FieldCipher:

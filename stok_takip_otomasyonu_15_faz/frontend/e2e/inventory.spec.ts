@@ -8,7 +8,7 @@ let page: Page;
 let errors: string[];
 
 test.beforeAll(async ({ browser }) => {
-  context = await browser.newContext({ baseURL: "http://localhost:3000" });
+  context = await browser.newContext();
   page = await context.newPage();
   errors = collectErrors(page);
   await login(page);

@@ -29,3 +29,6 @@ build/
 # Uçtan uca test çıktıları
 test-results/
 playwright-report/
+
+# TLS sertifikaları
+docker/certs/

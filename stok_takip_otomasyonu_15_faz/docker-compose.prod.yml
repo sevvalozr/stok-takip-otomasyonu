@@ -1,0 +1,225 @@
+# Canlı ortam. Kurulum: docs/canliya_alma.md
+# docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
+name: stok-takip-prod
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-hardened: &hardened
+  <<: *service
+  cap_drop: [ALL]
+  read_only: true
+
+x-backend: &backend
+  <<: *hardened
+  image: stok-takip-backend
+  tmpfs: ["/tmp:size=512m,mode=1777"]
+
+x-app-env: &app-env
+  ENVIRONMENT: production
+  DATABASE_URL: postgresql+asyncpg://stok_app:${APP_DB_PASSWORD:?}@db:5432/stok_takip
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?}
+  FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:?}
+  FRONTEND_URL: ${PUBLIC_URL:?}
+  CORS_ORIGINS: ${PUBLIC_URL:?}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+
+x-owner-env: &owner-env
+  MIGRATION_DATABASE_URL: postgresql+asyncpg://stok_owner:${OWNER_DB_PASSWORD:?}@db:5432/stok_takip
+
+x-backup-env: &backup-env
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSWORD:?}
+
+services:
+  nginx:
+    <<: *service
+    image: stok-takip-nginx
+    build: { context: docker, dockerfile: alpine.Dockerfile, args: { BASE: "nginx:1.30.9-alpine" } }
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    environment: { DOMAIN: "${DOMAIN:?}" }
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./docker/nginx/90-reload.sh:/docker-entrypoint.d/90-reload.sh:ro
+      - ./docker/certs:/certs:ro
+      - acme:/acme:ro
+    networks:
+      edge: { ipv4_address: 172.30.77.10 }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 5s
+      retries: 12
+    mem_limit: 512m
+
+  web:
+    <<: *hardened
+    image: stok-takip-web
+    build: { context: frontend, dockerfile: ../docker/frontend.Dockerfile }
+    tmpfs: ["/tmp:size=64m", "/web/.next/cache:size=64m,uid=1000"]
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/giris"]
+      interval: 5s
+      retries: 12
+    mem_limit: 512m
+
+  # Tabloları kurar veya yükseltir, sonra kapanır
+  migrate:
+    <<: *backend
+    build: { context: backend, dockerfile: ../docker/backend.Dockerfile }
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment: *owner-env
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+  api:
+    <<: *backend
+    environment:
+      <<: *app-env
+      API_PREFIX: /api
+      API_WORKERS: ${API_WORKERS:-4}
+      DB_POOL_SIZE: 10
+      DB_MAX_OVERFLOW: 5
+      TRUSTED_PROXY: 172.30.77.10
+      PROMETHEUS_MULTIPROC_DIR: /tmp/metrics
+      SMTP_HOST: ${SMTP_HOST:?.env.production dosyasında doldurun}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks: [edge, internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 2s
+    stop_grace_period: 30s
+    mem_limit: 2g
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.tasks", "worker", "--pool=solo", "--loglevel=info"]
+    environment: { <<: *app-env, WORKER_METRICS_PORT: 9100 }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # `edge` yalnızca Sentry'ye çıkış içindir
+    networks: [edge, internal]
+    stop_grace_period: 60s
+    cpus: ${WORKER_CPUS:-2}
+    mem_limit: 2g
+
+  # Süresi dolan kişisel verileri her gece siler
+  maintenance:
+    <<: *backend
+    command: ["python", "-m", "app.maintenance", "--daily"]
+    environment:
+      <<: *owner-env
+      RETENTION_AUDIT_IP_DAYS: ${RETENTION_AUDIT_IP_DAYS:-180}
+      RETENTION_AUDIT_DAYS: ${RETENTION_AUDIT_DAYS:-730}
+      RETENTION_SESSION_DAYS: ${RETENTION_SESSION_DAYS:-30}
+      RETENTION_NOTIFICATION_DAYS: ${RETENTION_NOTIFICATION_DAYS:-365}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    mem_limit: 256m
+
+  db:
+    <<: *service
+    image: stok-takip-db
+    build: { context: docker/postgres, dockerfile: prod/Dockerfile }
+    command:
+      - postgres
+      - -cmax_connections=150
+      - -cshared_buffers=512MB
+      - -ceffective_cache_size=1536MB
+      - -crandom_page_cost=1.1
+      - -carchive_mode=on
+      - -carchive_command=pgbackrest --stanza=main archive-push %p
+      - -carchive_timeout=300
+      # Hata ayrıntısı e-posta gibi kayıt değerlerini içerebilir
+      - -clog_error_verbosity=terse
+    environment:
+      <<: *backup-env
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:?}
+    volumes: ["db_data:/var/lib/postgresql", "db_socket:/var/run/postgresql", "backups:/backups"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-qh", "127.0.0.1", "-U", "postgres", "-d", "stok_takip"]
+      interval: 3s
+      retries: 40
+    stop_grace_period: 60s
+    shm_size: 256m
+    mem_limit: 2g
+
+  backup:
+    <<: *hardened
+    image: stok-takip-db
+    user: postgres
+    entrypoint: ["backup.sh"]
+    environment: { <<: *backup-env, TZ: Europe/Istanbul }
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - db_data:/var/lib/postgresql
+      - db_socket:/var/run/postgresql
+      - backups:/backups
+      - metrics:/metrics
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 512m
+
+  redis:
+    <<: *hardened
+    image: stok-takip-redis
+    build: { context: docker, dockerfile: alpine.Dockerfile, args: { BASE: "redis:8.12.2-alpine" } }
+    user: redis
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD:?}" }
+    # Kuyruktaki görevler de burada olduğundan dolunca kayıt silinmez, yazma reddedilir
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDISCLI_AUTH" --save "" --maxmemory 256mb']
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 10
+    mem_limit: 384m
+
+  # Sertifikayı yeniler; ilk alım rehberdedir
+  certbot:
+    <<: *service
+    image: certbot/certbot:v5.12.1
+    profiles: [certbot]
+    entrypoint: ["sh", "-c", "while :; do certbot renew -q; sleep 43200; done"]
+    volumes: ["letsencrypt:/etc/letsencrypt", "acme:/acme", "./docker/certs:/certs"]
+    networks: [edge]
+
+networks:
+  edge:
+    ipam: { config: [{ subnet: 172.30.77.0/24 }] }
+  # İnternete çıkışı olmayan iç ağ
+  internal: { internal: true }
+
+volumes:
+  db_data:
+  db_socket:
+  backups:
+  metrics:
+  acme:
+  letsencrypt:

@@ -9,16 +9,6 @@ CREATE ROLE stok_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PAS
 CREATE ROLE stok_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_pw';
 
 CREATE DATABASE stok_takip OWNER stok_owner;
-CREATE DATABASE stok_takip_test OWNER stok_owner;
-REVOKE ALL ON DATABASE stok_takip, stok_takip_test FROM PUBLIC;
-GRANT CONNECT ON DATABASE stok_takip, stok_takip_test TO stok_app;
+REVOKE ALL ON DATABASE stok_takip FROM PUBLIC;
+GRANT CONNECT ON DATABASE stok_takip TO stok_app;
 SQL
-
-# `pytest -n 4` için işçi başına ayrı test veritabanı
-for worker in 0 1 2 3; do
-  psql -v ON_ERROR_STOP=1 -U postgres <<SQL
-CREATE DATABASE stok_takip_test_gw$worker OWNER stok_owner;
-REVOKE ALL ON DATABASE stok_takip_test_gw$worker FROM PUBLIC;
-GRANT CONNECT ON DATABASE stok_takip_test_gw$worker TO stok_app;
-SQL
-done

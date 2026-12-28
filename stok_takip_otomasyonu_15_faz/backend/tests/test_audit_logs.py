@@ -7,6 +7,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.auth.tokens import decode_access_token
+from app.database import tenant_session
 from tests.auth_helpers import PASSWORD, Account, Outbox, add_user, login, refresh_cookie, register
 from tests.product_helpers import create_product, move
 
@@ -136,12 +138,13 @@ async def test_only_admin_reads_own_tenant_logs(client: AsyncClient, role: str) 
 async def test_table_owner_cannot_change_logs(
     client: AsyncClient, migrated: Config, statement: str
 ) -> None:
-    await register(client)
+    claims = decode_access_token((await register(client)).access_token)
+    assert claims is not None
     owner = create_async_engine(migrated.attributes["url"])
     with pytest.raises(DBAPIError, match="audit_logs kayitlari degistirilemez"):
-        async with owner.begin() as connection:
-            assert await connection.scalar(text("SELECT current_user")) == "stok_owner"
-            await connection.execute(text(statement))
+        async with tenant_session(claims.tid, owner) as session:
+            assert await session.scalar(text("SELECT current_user")) == "stok_owner"
+            await session.execute(text(statement))
     await owner.dispose()
 
 

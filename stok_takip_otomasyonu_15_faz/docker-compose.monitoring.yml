@@ -1,0 +1,98 @@
+# Prometheus, Grafana ve e-posta uyarıları. docker-compose.prod.yml ile birlikte açılır.
+x-monitor: &monitor
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [internal]
+  mem_limit: 64m
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  prometheus:
+    <<: *monitor
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    mem_limit: 512m
+
+  alertmanager:
+    <<: *monitor
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    configs: [{ source: alertmanager, target: /etc/alertmanager/alertmanager.yml }]
+    tmpfs: ["/alertmanager:mode=1777"]
+    # `edge` yalnızca e-posta göndermek içindir
+    networks: [internal, edge]
+
+  grafana:
+    <<: *monitor
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_LANGUAGE: tr-TR
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/stok-takip.json
+    # Yalnızca sunucunun içinden açılır; uzaktan SSH tüneliyle bağlanılır
+    ports: ["127.0.0.1:3001:3000"]
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    networks: [internal, edge]
+    mem_limit: 512m
+
+  postgres-exporter:
+    <<: *monitor
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_URI: db:5432/stok_takip?sslmode=disable
+      DATA_SOURCE_USER: stok_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?}
+
+  redis-exporter:
+    <<: *monitor
+    image: oliver006/redis_exporter:v1.100.0-alpine
+    environment: { REDIS_ADDR: "redis://redis:6379", REDIS_PASSWORD: "${REDIS_PASSWORD:?}" }
+
+  node-exporter:
+    <<: *monitor
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/metrics"]
+    pid: host
+    volumes: ["/:/host:ro", "metrics:/metrics:ro"]
+
+configs:
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: "${SMTP_HOST:?}:${SMTP_PORT:-587}"
+        smtp_from: "${MAIL_FROM:?}"
+        smtp_auth_username: "${SMTP_USERNAME:-}"
+        smtp_auth_password: "${SMTP_PASSWORD:-}"
+        smtp_require_tls: ${SMTP_STARTTLS:-true}
+      route:
+        receiver: eposta
+        group_by: [alertname]
+        repeat_interval: 12h
+      receivers:
+        - name: eposta
+          email_configs:
+            - to: "${ALERT_EMAIL:?}"
+              send_resolved: true
+
+volumes:
+  prometheus:
+  grafana:

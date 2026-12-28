@@ -3,12 +3,16 @@
 import ctypes
 import os
 import sys
+from logging.config import dictConfig
 from uuid import UUID
 
 from celery import Celery
-from celery.signals import worker_init
+from celery.signals import setup_logging, worker_init, worker_ready
+from prometheus_client import start_http_server
 
 from app.core.config import get_settings
+from app.core.logs import LOG_CONFIG
+from app.core.monitoring import start_monitoring
 
 FORECAST_TASK = "forecast"
 
@@ -35,6 +39,19 @@ def publish_forecast(tenant_id: UUID, task_id: UUID, attempt: int, delay: int = 
         countdown=delay or None,
         retry=False,
     )
+
+
+@setup_logging.connect  # type: ignore[untyped-decorator]
+def _configure_logging(**_: object) -> None:
+    dictConfig(LOG_CONFIG)
+
+
+@worker_ready.connect  # type: ignore[untyped-decorator]
+def _start_monitoring(**_: object) -> None:
+    start_monitoring()
+    # Yalnızca iç ağdan okunur; port verilmezse açılmaz
+    if port := os.environ.get("WORKER_METRICS_PORT"):
+        start_http_server(int(port))
 
 
 @worker_init.connect  # type: ignore[untyped-decorator]

@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import UnexpectedErrorMiddleware, register_error_handlers
+from app.core.metrics import MetricsMiddleware
+from app.core.monitoring import start_monitoring
 from app.core.query import reject_unknown_query
 from app.core.redis import get_redis
 from app.database import get_engine
@@ -40,6 +42,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    start_monitoring()
     is_production = settings.environment == "production"
     application = FastAPI(
         title=settings.app_name,
@@ -48,7 +51,7 @@ def create_app() -> FastAPI:
     )
 
     # Son eklenen en dışta çalışır:
-    # başlıklar > sıkıştırma > CORS > hatalar > hız sınırı > gövde sınırı
+    # ölçüm > başlıklar > sıkıştırma > CORS > hatalar > hız sınırı > gövde sınırı
     application.add_middleware(BodyLimitMiddleware)
     application.add_middleware(RateLimitMiddleware)
     application.add_middleware(UnexpectedErrorMiddleware)
@@ -62,6 +65,7 @@ def create_app() -> FastAPI:
     )
     application.add_middleware(CompressionMiddleware)
     application.add_middleware(SecurityHeadersMiddleware, hsts=is_production)
+    application.add_middleware(MetricsMiddleware)
 
     register_error_handlers(application)
     application.include_router(health.router)

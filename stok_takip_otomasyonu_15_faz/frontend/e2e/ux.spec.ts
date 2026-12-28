@@ -30,7 +30,6 @@ async function skipPollInterval(): Promise<void> {
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({
-    baseURL: "http://localhost:3000",
     viewport: { width: 1280, height: 900 },
     colorScheme: "light",
   });
@@ -268,10 +267,9 @@ test("dar ekranda taşma yok, dokunma alanları yeterli", async () => {
 });
 
 test("Analist yetkisi olmayan işleri görmez", async () => {
-  await page.route("**/auth/me", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), role: "Analist" } });
-  });
+  const id = crypto.randomUUID();
+  const analyst = { user_id: id, tenant_id: id, email: COMPANY.email, role: "Analist" };
+  await page.route("**/auth/me", (route) => route.fulfill({ json: analyst }));
   await page.goto("/yukle");
   await expect(page.getByText("Bu sayfa için yetkiniz yok.")).toBeVisible();
   await expect(page.getByLabel(/dosyası/)).toHaveCount(0);

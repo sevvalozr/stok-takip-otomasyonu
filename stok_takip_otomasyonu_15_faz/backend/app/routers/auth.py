@@ -34,7 +34,7 @@ def _token_response(response: Response, tokens: IssuedTokens) -> AccessTokenResp
         COOKIE_NAME,
         tokens.refresh_token,
         max_age=int((tokens.refresh_expires_at - datetime.now(UTC)).total_seconds()),
-        path=router.prefix,
+        path=get_settings().api_prefix + router.prefix,
         secure=True,
         httponly=True,
         samesite="strict",
@@ -95,7 +95,11 @@ async def logout(
     if refresh_token:
         await close_session(refresh_token, ip_address)
     response.delete_cookie(
-        COOKIE_NAME, path=router.prefix, secure=True, httponly=True, samesite="strict"
+        COOKIE_NAME,
+        path=get_settings().api_prefix + router.prefix,
+        secure=True,
+        httponly=True,
+        samesite="strict",
     )
 
 

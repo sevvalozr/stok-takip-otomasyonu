@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { API_URL, NONCE_HEADER } from "@/lib/config";
 
+/** API aynı alan adındaysa (`/api`) ayrıca izin gerekmez. */
+const API_ORIGIN = API_URL.startsWith("/") ? "" : new URL(API_URL).origin;
+
 /** Yalnızca bu yanıta özel anahtarı taşıyan betikler çalışır; sayfaya sızan kod çalışmaz. */
 export function proxy(request: NextRequest): NextResponse {
   const nonce = btoa(crypto.randomUUID());
@@ -13,7 +16,7 @@ export function proxy(request: NextRequest): NextResponse {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self' ${new URL(API_URL).origin}${isDevelopment ? " ws:" : ""}`,
+    `connect-src 'self' ${API_ORIGIN}${isDevelopment ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

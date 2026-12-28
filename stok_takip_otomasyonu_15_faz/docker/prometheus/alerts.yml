@@ -1,0 +1,45 @@
+groups:
+  - name: stok-takip
+    rules:
+      - alert: ServisKapali
+        # Tahmin hesaplanırken işçi kısa süre yanıt vermeyebilir
+        expr: up == 0
+        for: 3m
+        annotations: { summary: "{{ $labels.job }} yanıt vermiyor" }
+      - alert: HataOraniYuksek
+        expr: >
+          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+          / sum(rate(http_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        annotations: { summary: "İsteklerin %1'inden fazlası hata veriyor" }
+      - alert: YanitYavas
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.2
+          and sum(rate(http_request_duration_seconds_count[5m])) > 1
+        for: 10m
+        annotations: { summary: "p95 yanıt süresi 200 ms üstünde" }
+      - alert: TahminBasarisiz
+        expr: increase(forecast_tasks_total{status="failed"}[1h]) > 0
+        annotations: { summary: "Son bir saatte başarısız tahmin var" }
+      - alert: YedekGecikti
+        expr: time() - backup_last_success_timestamp_seconds > 7800 or absent(backup_last_success_timestamp_seconds)
+        for: 10m
+        annotations: { summary: "Son iki saattir başarılı yedek yok" }
+      - alert: IslemGunluguYedeklenemiyor
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        for: 15m
+        annotations: { summary: "PostgreSQL işlem günlüğü yedeğe yazılamıyor" }
+      - alert: DiskDoluyor
+        expr: >
+          node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"}
+          / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"} < 0.15
+        for: 10m
+        annotations: { summary: "Diskte %15'ten az yer kaldı" }
+      - alert: BellekAzaldi
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        annotations: { summary: "Sunucuda %10'dan az boş bellek var" }
+      - alert: VeritabaniBaglantisiDoluyor
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.85
+        for: 5m
+        annotations: { summary: "Veritabanı bağlantılarının %85'i dolu" }

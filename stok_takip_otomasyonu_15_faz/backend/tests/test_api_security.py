@@ -120,6 +120,8 @@ async def test_large_bodies_are_rejected(client: AsyncClient) -> None:
 @pytest.fixture
 def production(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("FRONTEND_URL", "https://stok.example.com")
+    monkeypatch.setenv("CORS_ORIGINS", "https://stok.example.com")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

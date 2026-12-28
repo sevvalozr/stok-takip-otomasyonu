@@ -1,0 +1,67 @@
+# Adresteki sorgu (arama metni) ve yönlendiren sayfa günlüğe yazılmaz. Her sunucuda ayrıca
+# belirtilir; yoksa nginx.conf'un varsayılan günlüğü de yazar.
+log_format masked '$remote_addr [$time_iso8601] "$request_method $uri" $status $body_bytes_sent $request_time';
+server_tokens off;
+
+resolver 127.0.0.11 valid=10s;
+upstream api { zone api 64k; server api:8000 resolve; keepalive 64; }
+upstream web { zone web 64k; server web:3000 resolve; keepalive 32; }
+
+ssl_certificate /certs/fullchain.pem;
+ssl_certificate_key /certs/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:tls:10m;
+ssl_session_tickets off;
+
+client_body_timeout 15s;
+client_header_timeout 15s;
+send_timeout 30s;
+
+server {
+    listen 80 default_server;
+    access_log /dev/stdout masked;
+    location /.well-known/acme-challenge/ { root /acme; }
+    location / { return 301 https://${DOMAIN}$request_uri; }
+}
+
+# Başka alan adıyla veya doğrudan IP ile gelenler
+server {
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    access_log off;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+    access_log /dev/stdout masked;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    # İstemcinin gönderdiği değer silinir; API yalnızca bu adrese güvenir
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 60s;
+
+    client_max_body_size 1m;
+
+    # API kendi CSP, HSTS ve X-Frame-Options başlıklarını yazar
+    location /api/ { proxy_pass http://api/; }
+    location /api/imports/ {
+        client_max_body_size 51m;
+        client_body_timeout 60s;
+        proxy_read_timeout 300s;
+        proxy_pass http://api/imports/;
+    }
+    location = /api/metrics { return 404; }
+
+    location / {
+        # CSP arayüzden gelir: her yanıtta değişen bir anahtar içerir
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options DENY always;
+        proxy_pass http://web;
+    }
+}

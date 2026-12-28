@@ -1,0 +1,146 @@
+name: Test ve güvenlik
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Kod değişmese de her pazartesi yeni açıklara karşı taranır
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: stok_takip_otomasyonu_15_faz
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: stok_takip_otomasyonu_15_faz/backend/requirements*.txt
+      - name: Servisleri aç
+        run: |
+          sh docker/scripts/ci-env.sh
+          docker compose up -d --wait
+      - run: pip install -r backend/requirements-dev.txt
+      - name: Biçim ve tür denetimi
+        working-directory: stok_takip_otomasyonu_15_faz/backend
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy app tests alembic/env.py alembic/versions
+      - name: Testler
+        working-directory: stok_takip_otomasyonu_15_faz/backend
+        run: python -m pytest -n 4 --dist loadfile
+      - name: Bağımlılık açıkları
+        working-directory: stok_takip_otomasyonu_15_faz/backend
+        # CVE-2026-92786: dışarıdan LightGBM model dosyası yüklenmiyor.
+        # CVE-2026-137940: Pillow ImageMath kullanılmıyor. İkisinin de düzeltmesi henüz yok.
+        run: |
+          pipx run pip-audit==2.10.1 -r requirements.txt \
+            --ignore-vuln CVE-2026-92786 --ignore-vuln CVE-2026-137940
+
+  frontend:
+    name: Arayüz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: stok_takip_otomasyonu_15_faz/frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: stok_takip_otomasyonu_15_faz/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm audit --audit-level=high
+
+  tarayici:
+    name: Tarayıcı testleri
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v5
+        with: { node-version: 26 }
+      - name: Kur
+        run: |
+          sh docker/scripts/ci-env.sh
+          docker compose up -d --wait
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install -q -r backend/requirements-dev.txt
+          cd frontend && npm ci && npm run build
+      - name: Testler
+        # Hız ölçen iki test paylaşımlı sunucuda güvenilir değildir; yerelde çalıştırılır
+        run: cd frontend && npx playwright test --grep-invert "60 FPS|100 ms"
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: tarayici-hatalari
+          path: stok_takip_otomasyonu_15_faz/frontend/test-results
+          retention-days: 7
+
+  uretim:
+    name: Üretim kurulumu
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FILES: -f docker-compose.prod.yml -f docker-compose.monitoring.yml -f docker-compose.prod-local.yml
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 26 }
+      - name: İmajları derle
+        run: |
+          sh docker/scripts/generate-env.sh stok.localhost ci@example.com
+          sed -i -e 's#^PUBLIC_URL=.*#PUBLIC_URL=https://stok.localhost:8443#' \
+            -e 's/^SMTP_HOST=.*/SMTP_HOST=mailpit/' -e 's/^SMTP_PORT=.*/SMTP_PORT=1025/' \
+            -e 's/^SMTP_STARTTLS=.*/SMTP_STARTTLS=false/' .env.production
+          docker compose --env-file .env.production $FILES build
+      - name: İmaj açıkları
+        run: |
+          for name in backend web db nginx redis; do
+            # gosu değiştirildi; tarayıcı alt katmandaki eski kopyayı sayıyor
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy:/root/.cache \
+              aquasec/trivy:0.77.0 image --quiet --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --skip-files usr/local/bin/gosu --exit-code 1 "stok-takip-$name"
+          done
+      - name: Sıfırdan aç ve HTTPS üzerinden dene
+        run: |
+          docker compose --env-file .env.production $FILES up -d --wait
+          python3 -m venv backend/.venv && backend/.venv/bin/pip install -q pypdf==7.4.2 openpyxl==3.1.5
+          cd frontend && npm ci && npx playwright test -c playwright.prod.config.ts
+      - name: Yedek al ve geri dön
+        run: |
+          docker exec stok-takip-prod-backup-1 backup.sh incr
+          CONFIRM=evet COMPOSE_EXTRA="-f docker-compose.monitoring.yml -f docker-compose.prod-local.yml" \
+            sh docker/scripts/restore.sh
+      - name: Günlükler
+        if: failure()
+        run: docker compose --env-file .env.production $FILES logs --tail 100

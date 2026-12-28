@@ -36,7 +36,6 @@ function stockoutAt(factor: number): string {
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({
-    baseURL: "http://localhost:3000",
     viewport: { width: 1280, height: 900 },
   });
   page = await context.newPage();

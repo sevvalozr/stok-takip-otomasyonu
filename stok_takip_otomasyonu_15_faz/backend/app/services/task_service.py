@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.metrics import FORECASTS
 from app.database import tenant_session
 from app.models import BackgroundTask, Notification, NotificationType, TaskKind, TaskStatus
 from app.models.background_task import ACTIVE_TASK
@@ -121,6 +122,7 @@ async def _settle(
             .returning(BackgroundTask.id)
         )
         if notify and settled is not None:
+            FORECASTS.labels(status.value).inc()
             completed = status is TaskStatus.COMPLETED
             session.add(
                 Notification(
