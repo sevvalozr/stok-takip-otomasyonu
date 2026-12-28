@@ -2,7 +2,7 @@
 
 Bu paket, **Stok Takip ve Talep Tahmin Otomasyonu** projesinin geliştirme sürecini **Antigravity IDE'de minimum token tüketimi** sağlayacak şekilde **15 atomik faza** böler.
 
-**Siteyi kullanacaklar için:** [Kullanım kılavuzu](docs/kullanim_kilavuzu.md) · **Yayına almak için:** [Canlıya alma rehberi](docs/canliya_alma.md)
+**Siteyi kullanacaklar için:** [Kullanım kılavuzu](../KULLANIM_KILAVUZU.md) · **Yayına almak için:** [Canlıya alma rehberi](docs/canliya_alma.md)
 
 ## Kök Dizin Yapılandırma ve Rehber Dosyaları
 - `.antigravity/rules.md`: Antigravity IDE tarafından doğrudan okunan hazır sistem kuralları dosyası.

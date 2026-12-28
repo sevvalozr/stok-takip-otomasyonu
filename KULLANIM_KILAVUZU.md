@@ -1,6 +1,6 @@
 # Stok Takip: Kullanım Kılavuzu
 
-Bu kılavuz siteyi kullanacak kişiler içindir. Kurulum için [canlıya alma rehberine](canliya_alma.md) bakın. Ekran görüntüleri deneme verisiyle alındı.
+Bu kılavuz siteyi kullanacak kişiler içindir. Kurulum için [canlıya alma rehberine](stok_takip_otomasyonu_15_faz/docs/canliya_alma.md) bakın. Ekran görüntüleri deneme verisiyle alındı.
 
 **İçindekiler:** [Hızlı başlangıç](#hızlı-başlangıç) · [Giriş ve hesap](#giriş-ve-hesap) · [Stok](#stok-ekranı) · [Veri yükleme](#excel-veya-csv-ile-veri-yükleme) · [Tahminler](#tahminler) · [Ürün tahmini](#ürün-tahmini-ve-senaryolar) · [Sipariş formu](#sipariş-formu) · [Bildirimler](#bildirimler) · [Kısayollar ve görünüm](#kısayollar-ve-görünüm) · [Yetkiler](#kim-ne-yapabilir) · [Sorun giderme](#sık-karşılaşılan-durumlar)
 
@@ -21,7 +21,7 @@ Rehberi **Şimdilik geç** ile kapatabilir, sonra **Ctrl+K** ile açılan aramad
 **Çıkış:** Sol alttaki **Çıkış yap** düğmesini kullanın. Ortak bilgisayarlarda mutlaka çıkış yapın.
 
 ## Stok ekranı
-![Stok ekranı: ürün listesi, arama ve filtreler](gorseller/stok.png)
+![Stok ekranı: ürün listesi, arama ve filtreler](stok_takip_otomasyonu_15_faz/docs/gorseller/stok.png)
 
 - **Arama:** Ürün adı, SKU (stok kodu) veya barkod yazın.
 - **Filtreler:** Kategori seçin ya da **Kritik stok** ile yalnızca azalan ürünleri görün. Stoğu kritik eşiğin altına inen ürünün yanında **Kritik** yazar.
@@ -39,7 +39,7 @@ Rehberi **Şimdilik geç** ile kapatabilir, sonra **Ctrl+K** ile açılan aramad
 | Birim maliyet | Sipariş hesabında kullanılır |
 
 ### Stok hareketi girme
-![Stok hareketi penceresi](gorseller/stok-hareketi.png)
+![Stok hareketi penceresi](stok_takip_otomasyonu_15_faz/docs/gorseller/stok-hareketi.png)
 
 Üründeki **Stok hareketi** düğmesine basın, türü ve miktarı girip **Kaydet** deyin.
 
@@ -53,7 +53,7 @@ Rehberi **Şimdilik geç** ile kapatabilir, sonra **Ctrl+K** ile açılan aramad
 Yanlış kayıt silinmez; ters yönde yeni bir hareket veya sayım girerek düzeltin.
 
 ## Excel veya CSV ile veri yükleme
-![Veri yükle sayfası](gorseller/veri-yukle.png)
+![Veri yükle sayfası](stok_takip_otomasyonu_15_faz/docs/gorseller/veri-yukle.png)
 
 1. **Veri yükle** sayfasında **Boş şablon** yanındaki **Excel** veya **CSV**'yi indirin.
 2. Şablonu doldurun, sütun başlıklarını değiştirmeyin.
@@ -67,7 +67,7 @@ Dosya en fazla 50 MB ve 500.000 satır olabilir.
 **Geçmiş satışlar:** `sku`, `satis_tarihi` (örneğin 31.12.2025) ve `miktar` zorunludur. Ürünler önceden eklenmiş olmalıdır. Bu dosya stoğu değiştirmez, yalnızca tahmin için kullanılır.
 
 ## Tahminler
-![Tahminler sayfası: en acil siparişler](gorseller/tahminler.png)
+![Tahminler sayfası: en acil siparişler](stok_takip_otomasyonu_15_faz/docs/gorseller/tahminler.png)
 
 **Tahmini güncelle**'ye basınca satışlarınız incelenir, 90 günlük talep ve sipariş önerileri hesaplanır. Listede en acil ürün en üsttedir. Sağda önerilen sipariş tarihi ve miktarı, altında stoğun ne zaman biteceği yazar.
 
@@ -75,7 +75,7 @@ Dosya en fazla 50 MB ve 500.000 satır olabilir.
 - Satış geçmişi 30 günden kısa olan ürünlerin tahmini güvenilir değildir. Geçmiş uzadıkça tahmin iyileşir.
 
 ## Ürün tahmini ve senaryolar
-![Ürün tahmini sayfası ve senaryo aracı](gorseller/urun-tahmini.png)
+![Ürün tahmini sayfası ve senaryo aracı](stok_takip_otomasyonu_15_faz/docs/gorseller/urun-tahmini.png)
 
 Listede bir ürüne basın.
 
@@ -87,7 +87,7 @@ Listede bir ürüne basın.
 Tahminler kesin sonuç değildir. Kampanya veya bayram gibi bildiğiniz durumları kararınıza siz katın.
 
 ## Sipariş formu
-![Satın alma formu](gorseller/siparis-formu.png)
+![Satın alma formu](stok_takip_otomasyonu_15_faz/docs/gorseller/siparis-formu.png)
 
 1. **Tahminler** sayfasında **Sipariş formu**'na basın. 7 gün içinde sipariş edilmesi gerekenler seçili gelir.
 2. Ürünleri işaretleyin, miktarları gerekirse değiştirin. İsterseniz tedarikçi ve not yazın.
@@ -101,7 +101,7 @@ Yönetici buradan para birimini değiştirebilir. Tutarlar kurla çevrilmez: 100
 Sol üstteki zil, okunmamış bildirim sayısını gösterir. Stok kritik eşiğin altına indiğinde ve tahmin bittiğinde ya da tamamlanamadığında bildirim gelir. Bir kişi okuyunca bildirim firmadaki herkes için okunmuş olur. Dosyayla eklenen ürünler bildirim üretmez; onları **Kritik stok** filtresinde görün.
 
 ## Kısayollar ve görünüm
-![Komut paleti](gorseller/komut-paleti.png)
+![Komut paleti](stok_takip_otomasyonu_15_faz/docs/gorseller/komut-paleti.png)
 
 - **Ctrl+K:** Ürün veya sayfa arar; ürün ekleme ve stok hareketi gibi işlemleri klavyeyle açar.
 - **Esc:** Açık pencereyi kapatır.
